@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="経費帳">
+<meta name="theme-color" content="#1f5f8b">
+<title>個人事業 経費・収入帳</title>
+<style>
+/* 帳簿の罫線と青インクを基調にした、片手で操作できる入力画面。外部ファイルを読まずに単独で動く */
+:root{
+  --paper:#f4f6f8; --card:#ffffff; --ink:#1d2733; --muted:#5d6b7a; --line:#d5dde5;
+  --accent:#1f5f8b; --accent-ink:#ffffff; --accent-soft:#e3eef6;
+  --mine:#a8452f; --mine-soft:#f7e6e1; --ok:#2f7a4f; --ok-soft:#e1f1e7; --warn:#9a6a00; --warn-soft:#fbf0d6;
+  --font-body:"Hiragino Sans","Hiragino Kaku Gothic ProN","BIZ UDPGothic","Yu Gothic UI",Meiryo,sans-serif;
+  --font-num:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --paper:#12171d; --card:#1a2129; --ink:#e4eaf0; --muted:#9aa8b6; --line:#2e3944;
+    --accent:#6fb0dd; --accent-ink:#0d1620; --accent-soft:#1d3346;
+    --mine:#e48d75; --mine-soft:#3a2420; --ok:#7fcf9e; --ok-soft:#1c3326; --warn:#e2b54d; --warn-soft:#3a2f14;
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.55}
+.wrap{max-width:760px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 96px max(16px,env(safe-area-inset-left))}
+header.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:4px 0 12px}
+header.top h1{font-size:1.1rem;margin:0}
+header.top .sub{color:var(--muted);font-size:.8rem}
+nav.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px;position:sticky;top:0;z-index:5}
+nav.tabs a{text-align:center;padding:9px 2px;border-radius:7px;color:var(--muted);text-decoration:none;font-weight:700;font-size:.88rem}
+nav.tabs a[aria-current="page"]{background:var(--accent);color:var(--accent-ink)}
+.banner{margin:12px 0;padding:10px 12px;border-radius:8px;font-size:.88rem;background:var(--warn-soft);border:1px solid var(--line)}
+.banner[hidden]{display:none}
+section.view{display:none;margin-top:14px}
+section.view.on{display:block}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+button{font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px 12px;cursor:pointer;font-weight:700}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+button.danger{color:var(--mine);border-color:var(--mine)}
+button.ghost{background:transparent}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.big{padding:14px 12px}
+.filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;font-size:.88rem;color:var(--muted)}
+.filters select{width:auto}
+ul.rows{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+ul.rows li{border-top:1px solid var(--line)}
+ul.rows li:first-child{border-top:0}
+.row{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;padding:11px 12px;width:100%;text-align:left;background:none;border:0;border-radius:0;font-weight:400;align-items:center}
+.row .d{font-family:var(--font-num);font-size:.8rem;color:var(--muted)}
+.row .t{min-width:0;overflow-wrap:anywhere}
+.row .t small{display:block;color:var(--muted);font-size:.78rem}
+.row .a{font-family:var(--font-num);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.row .a small{display:block;font-size:.72rem;color:var(--muted)}
+.chips{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}
+.chip{display:inline-block;font-size:.7rem;padding:1px 7px;border-radius:999px;background:var(--accent-soft);font-weight:700}
+.chip.mine{background:var(--mine-soft);color:var(--mine)}
+.chip.ok{background:var(--ok-soft);color:var(--ok)}
+.chip.warn{background:var(--warn-soft);color:var(--warn)}
+.empty{padding:22px 14px;text-align:center;color:var(--muted);background:var(--card);border:1px dashed var(--line);border-radius:10px;font-size:.92rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+.card h2,.card h3{margin:0 0 6px;font-size:1rem}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:.9rem}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;overflow-wrap:anywhere}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+.tile .l{font-size:.75rem;color:var(--muted)}
+.tile .v{font-family:var(--font-num);font-size:1.05rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tile.key{border-color:var(--accent)}
+table.sum{width:100%;border-collapse:collapse;font-size:.9rem}
+table.sum th,table.sum td{padding:7px 6px;border-top:1px solid var(--line);text-align:left}
+table.sum .n{text-align:right;font-family:var(--font-num);font-variant-numeric:tabular-nums}
+table.sum tfoot td{font-weight:700}
+.note{font-size:.8rem;color:var(--muted)}
+.overlay{position:fixed;inset:0;background:rgba(10,16,24,.45);display:none;align-items:flex-end;justify-content:center;z-index:20}
+.overlay.on{display:flex}
+.sheet{background:var(--card);width:100%;max-width:640px;max-height:92%;overflow:auto;border-radius:14px 14px 0 0;padding:16px 16px calc(24px + env(safe-area-inset-bottom));border:1px solid var(--line)}
+@media (min-width:700px){.overlay{align-items:center}.sheet{border-radius:14px}}
+.sheet h2{margin:0 0 10px;font-size:1.05rem}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid .full{grid-column:1/-1}
+@media (max-width:420px){.grid{grid-template-columns:1fr}}
+label{display:block;font-size:.8rem;color:var(--muted);margin-bottom:3px;font-weight:700}
+input,select,textarea{font:inherit;width:100%;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:var(--paper);color:var(--ink)}
+input[type="number"]{font-family:var(--font-num)}
+textarea{min-height:60px;resize:vertical}
+.photo{display:grid;grid-template-columns:96px 1fr;gap:12px;align-items:center;margin-bottom:12px}
+.thumb{width:96px;height:96px;border-radius:8px;border:1px solid var(--line);background:var(--paper) center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:.75rem;text-align:center;cursor:pointer}
+.status{font-size:.82rem;color:var(--muted);min-height:1.2em}
+.sheet .foot{display:flex;gap:8px;justify-content:space-between;margin-top:16px;flex-wrap:wrap}
+.sheet .foot .right{display:flex;gap:8px;margin-left:auto}
+.confirm{display:none;margin-top:10px;padding:10px;border-radius:8px;background:var(--mine-soft);font-size:.88rem}
+.confirm.on{display:block}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:9px 16px;border-radius:999px;font-size:.88rem;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:90%}
+.toast.on{opacity:1}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+.hidden{display:none !important}
+a{color:var(--accent)}
+ol.steps{margin:6px 0 0;padding-left:1.3em;font-size:.86rem}
+ol.steps li{margin:3px 0}
+.viewer{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:40}
+.viewer.on{display:flex}
+.viewer img{max-width:96%;max-height:90%}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1 id="appTitle">経費・収入帳</h1>
+    <span class="sub" id="lastBackup"></span>
+  </header>
+  <nav class="tabs" aria-label="画面の切り替え">
+    <a href="#expenses" data-view="expenses">経費</a>
+    <a href="#trips" data-view="trips">出張</a>
+    <a href="#income" data-view="income">収入</a>
+    <a href="#summary" data-view="summary">集計</a>
+    <a href="#settings" data-view="settings">設定</a>
+  </nav>
+  <div class="banner" id="banner" hidden></div>
+
+  <!-- 経費 -->
+  <section class="view" id="view-expenses">
+    <div class="actions">
+      <button class="primary big" id="btnShotExpense">領収書を撮って追加</button>
+      <button class="big" id="btnManualExpense">手で入力して追加</button>
+    </div>
+    <div class="filters"><label for="fMonth" style="margin:0">表示する月</label><select id="fMonth"></select><span id="expCount"></span></div>
+    <ul class="rows" id="expList"></ul>
+    <div class="empty hidden" id="expEmpty">この月の経費はまだありません。領収書を撮るか、手で入力して追加してください。</div>
+    <p class="note">出張の費用は「出張」タブで、その出張の中に入力します。家賃や光熱費は、事業で使った分の金額を入れ、メモに割合を書いてください。</p>
+  </section>
+
+  <!-- 出張 -->
+  <section class="view" id="view-trips">
+    <div id="tripListPane">
+      <div class="actions">
+        <button class="primary big" id="btnNewTrip">出張を登録</button>
+        <button class="big" id="btnShotTrip">直近の出張に領収書を追加</button>
+      </div>
+      <ul class="rows" id="tripList"></ul>
+      <div class="empty hidden" id="tripEmpty">出張はまだ登録されていません。「出張を登録」から、行き先・日程・目的を入れてください。</div>
+    </div>
+    <div id="tripDetailPane" class="hidden">
+      <p><button class="ghost" id="btnBackTrips">← 出張の一覧へ</button></p>
+      <div class="card" id="tripCard"></div>
+      <div class="actions">
+        <button class="primary big" id="btnShotInTrip">領収書を撮って追加</button>
+        <button class="big" id="btnManualInTrip">手で入力して追加</button>
+      </div>
+      <ul class="rows" id="tripItems"></ul>
+      <div class="empty hidden" id="tripItemsEmpty">この出張の費用はまだありません。</div>
+      <div class="card" id="tripTotals" style="margin-top:12px"></div>
+      <div class="actions">
+        <button id="btnEditTrip">出張の内容を直す</button>
+        <button id="btnTripSheet">精算書を保存</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 収入 -->
+  <section class="view" id="view-income">
+    <div class="actions">
+      <button class="primary big" id="btnNewIncome">請求・収入を追加</button>
+      <button class="big" id="btnIncomeCsv">収入をCSVで保存</button>
+    </div>
+    <div class="filters"><label for="fIncYear" style="margin:0">年</label><select id="fIncYear"></select><span id="incCount"></span></div>
+    <ul class="rows" id="incList"></ul>
+    <div class="empty hidden" id="incEmpty">この年の収入はまだありません。請求書を出したら「請求・収入を追加」から記録してください。</div>
+    <p class="note">外貨で請求した場合は、計上日のレートで円に換算した額を「計上額（円）」に入れます。入金されたら、入金日と円での入金額を入れてください。差額は為替差損益として集計されます。</p>
+  </section>
+
+  <!-- 集計 -->
+  <section class="view" id="view-summary">
+    <div class="filters"><label for="fYear" style="margin:0">年</label><select id="fYear"></select></div>
+    <div class="tiles">
+      <div class="tile"><div class="l">売上（計上額）</div><div class="v" id="tSales">—</div></div>
+      <div class="tile"><div class="l">経費（自分負担）</div><div class="v" id="tExp">—</div></div>
+      <div class="tile key"><div class="l">差引（事業所得の目安）</div><div class="v" id="tProfit">—</div></div>
+      <div class="tile"><div class="l">未入金の請求</div><div class="v" id="tUnpaid">—</div></div>
+    </div>
+    <div class="card">
+      <h3>勘定科目ごとの経費（自分が負担した分）</h3>
+      <div style="overflow-x:auto"><table class="sum" id="catTable"></table></div>
+      <p class="note">確定申告の収支内訳書・青色申告決算書の経費欄に使えます。取引先などが負担した費用、円の金額が未入力の外貨の費用は含みません。</p>
+    </div>
+    <div class="card">
+      <h3>月ごと</h3>
+      <div style="overflow-x:auto"><table class="sum" id="monthTable"></table></div>
+    </div>
+    <div class="card" id="checkCard"></div>
+    <div class="actions">
+      <button id="btnCsv">経費をCSVで保存</button>
+      <button id="btnCopyCsv">経費のCSVをコピー</button>
+    </div>
+  </section>
+
+  <!-- 設定 -->
+  <section class="view" id="view-settings">
+    <form class="card" id="setForm" novalidate>
+      <h3>事業の情報</h3>
+      <div class="grid">
+        <div><label for="sTrade">屋号</label><input id="sTrade" placeholder="例：〇〇デザイン"></div>
+        <div><label for="sName">事業主の氏名</label><input id="sName"></div>
+      </div>
+      <h3 style="margin-top:14px">出張旅費規程の基準</h3>
+      <p class="note" style="margin-top:0">宿泊費が上限を超えたときに注意を出します。日当は参考表示のみで、事業主本人の日当は経費になりません。</p>
+      <div class="grid">
+        <div><label for="sCapDom">国内の宿泊上限（円／泊）</label><input type="number" id="sCapDom" min="0"></div>
+        <div><label for="sCapEu">欧州・北米の宿泊上限（€／泊）</label><input type="number" id="sCapEu" min="0"></div>
+        <div><label for="sCapOther">その他の海外の宿泊上限（USD／泊）</label><input type="number" id="sCapOther" min="0"></div>
+        <div><label for="sDayTrip">国内日帰りの日当（円）</label><input type="number" id="sDayTrip" min="0"></div>
+        <div><label for="sDayStay">国内宿泊の日当（円）</label><input type="number" id="sDayStay" min="0"></div>
+        <div><label for="sDayEu">欧州・北米の日当（€）</label><input type="number" id="sDayEu" min="0"></div>
+        <div><label for="sDayOther">その他の海外の日当（USD）</label><input type="number" id="sDayOther" min="0"></div>
+      </div>
+      <div class="foot" style="display:flex;justify-content:flex-end;margin-top:12px"><button type="submit" class="primary">設定を保存</button></div>
+    </form>
+    <div class="card">
+      <h3>バックアップと端末間の受け渡し</h3>
+      <p class="note" style="margin-top:0">データはこの端末のブラウザの中にだけ保存されます。月に1回はバックアップを書き出し、iCloud DriveやGoogleドライブに置いてください。別の端末で「バックアップを読み込む」と、新しい方の内容で合わさります。</p>
+      <div class="actions">
+        <button class="primary" id="btnBackup">バックアップを書き出す</button>
+        <button id="btnRestore">バックアップを読み込む</button>
+      </div>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:400;color:var(--ink)"><input type="checkbox" id="withPhotos" style="width:auto" checked> 領収書の写真も含める（ファイルが大きくなります）</label>
+      <input type="file" id="restoreInput" accept=".json,application/json" class="hidden">
+      <p class="status" id="backupStatus"></p>
+    </div>
+    <div class="card">
+      <h3>使い方</h3>
+      <ol class="steps">
+        <li>はじめに、この画面で屋号・氏名・旅費規程の基準を入れて保存します。</li>
+        <li>スマホでは、ブラウザの共有メニューから「ホーム画面に追加」をすると、アプリのように開けて、データも消えにくくなります。</li>
+        <li>経費は「経費」タブで、領収書の写真を撮って日付・支払先・金額を入れます。家賃や光熱費は、事業で使った分の金額を入れます。</li>
+        <li>出張は「出張」タブで登録し、その中に交通費・宿泊費を入れます。終わったら「精算書を保存」します。</li>
+        <li>請求書を出したら「収入」タブに記録し、入金されたら入金日と金額を入れます。</li>
+        <li>確定申告のときは「集計」タブの勘定科目ごとの合計を使います。CSVで書き出して表計算ソフトでも開けます。</li>
+        <li>スマホとパソコンの両方で使うときは、入力した方でバックアップを書き出し、もう一方で読み込みます。</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3>このアプリについて</h3>
+      <p class="note" style="margin:0">インターネットに接続しなくても動きます。入力した内容はどこにも送信されません。ブラウザの履歴やWebサイトのデータを消すと、入力した内容も消えるのでご注意ください。税務上の扱いは一般的な目安です。最終的な判断は税務署・税理士にご確認ください。</p>
+    </div>
+  </section>
+</div>
+
+<!-- 経費の入力 -->
+<div class="overlay" id="ovEntry" role="dialog" aria-modal="true" aria-labelledby="entryTitle">
+  <form class="sheet" id="entryForm" novalidate>
+    <h2 id="entryTitle">経費を追加</h2>
+    <div class="photo">
+      <div class="thumb" id="thumb" title="写真を拡大">写真なし</div>
+      <div>
+        <input type="file" id="fileInput" accept="image/*" class="hidden">
+        <button type="button" id="btnPickPhoto">写真を選ぶ・撮る</button>
+        <button type="button" class="ghost hidden" id="btnRemovePhoto">写真を外す</button>
+        <div class="status" id="photoStatus"></div>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="full"><label for="eTrip">出張</label><select id="eTrip"></select></div>
+      <div><label for="eDate">日付</label><input type="date" id="eDate"></div>
+      <div><label for="ePayee">支払先</label><input id="ePayee" placeholder="例：JR東日本"></div>
+      <div class="full"><label for="eDesc">内容</label><input id="eDesc" placeholder="例：新幹線 東京→名古屋"></div>
+      <div id="itemTypeWrap"><label for="eItemType">費用の種類</label><select id="eItemType"><option>交通</option><option>宿泊</option><option>会議・交際</option><option>その他</option></select></div>
+      <div><label for="eCat">勘定科目</label><select id="eCat"></select></div>
+      <div id="nightsWrap"><label for="eNights">泊数</label><input type="number" id="eNights" min="1" step="1" value="1"></div>
+      <div><label for="eAmount">金額</label><input type="number" id="eAmount" inputmode="decimal" step="any" min="0"></div>
+      <div><label for="eCur">通貨</label><select id="eCur"><option>JPY</option><option>EUR</option><option>USD</option></select></div>
+      <div id="jpyWrap"><label for="eJpy">円での金額（カード明細など）</label><input type="number" id="eJpy" inputmode="numeric" step="1" min="0"></div>
+      <div><label for="ePay">支払い方法</label><select id="ePay"><option>現金</option><option>カード</option><option>ICカード</option><option>振込</option><option>口座振替</option><option>その他</option></select></div>
+      <div><label for="ePayer">費用の負担</label><select id="ePayer"><option>自分</option><option>取引先</option><option>その他</option></select></div>
+      <div class="full"><label for="eProject">案件</label><input id="eProject" list="projectList"></div>
+      <div class="full"><label for="eNote">メモ（按分の割合、接待の相手の氏名・所属・目的など）</label><textarea id="eNote"></textarea></div>
+    </div>
+    <div class="status" id="entryWarn"></div>
+    <div class="confirm" id="delConfirm">この費用を削除します。元に戻せません。
+      <div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="danger" id="btnDelYes">削除する</button><button type="button" id="btnDelNo">やめる</button></div>
+    </div>
+    <div class="foot">
+      <button type="button" class="danger hidden" id="btnDelete">削除</button>
+      <div class="right"><button type="button" id="btnCancelEntry">閉じる</button><button type="submit" class="primary">保存</button></div>
+    </div>
+  </form>
+</div>
+
+<!-- 出張の入力 -->
+<div class="overlay" id="ovTrip" role="dialog" aria-modal="true" aria-labelledby="tripTitle">
+  <form class="sheet" id="tripForm" novalidate>
+    <h2 id="tripTitle">出張を登録</h2>
+    <div class="grid">
+      <div class="full"><label for="tName">出張名</label><input id="tName" placeholder="例：名古屋 取引先打合せ"></div>
+      <div class="full"><label for="tPurpose">目的・業務内容</label><textarea id="tPurpose"></textarea></div>
+      <div><label for="tDest">行き先</label><input id="tDest"></div>
+      <div><label for="tRegion">区分</label><select id="tRegion"><option>国内</option><option>海外（欧州・北米）</option><option>海外（その他）</option></select></div>
+      <div><label for="tStart">出発日</label><input type="date" id="tStart"></div>
+      <div><label for="tEnd">帰着日</label><input type="date" id="tEnd"></div>
+      <div class="full"><label for="tProject">案件</label><input id="tProject" list="projectList"></div>
+      <div><label for="tPayer">費用の負担</label><select id="tPayer"><option>自分</option><option>取引先</option><option>その他</option></select></div>
+      <div><label for="tStatus">状態</label><select id="tStatus"><option>計画</option><option>実施済</option><option>精算済</option></select></div>
+      <div><label for="tBudget">予算（円、任意）</label><input type="number" id="tBudget" min="0" step="1"></div>
+      <div><label for="tHours">業務時間（合計、任意）</label><input type="number" id="tHours" min="0" step="0.5"></div>
+      <div class="full"><label for="tNote">メモ（訪問先・日程など）</label><textarea id="tNote"></textarea></div>
+    </div>
+    <p class="note">「費用の負担」は、この出張で入力する費用の初期値になります。取引先が旅費を負担する出張は「取引先」にしてください（自分の経費には入りません）。</p>
+    <div class="confirm" id="tripDelConfirm">この出張を削除します。中の費用は、出張の外の経費として残ります。
+      <div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="danger" id="btnTripDelYes">削除する</button><button type="button" id="btnTripDelNo">やめる</button></div>
+    </div>
+    <div class="foot">
+      <button type="button" class="danger hidden" id="btnTripDelete">削除</button>
+      <div class="right"><button type="button" id="btnCancelTrip">閉じる</button><button type="submit" class="primary">保存</button></div>
+    </div>
+  </form>
+</div>
+
+<!-- 収入の入力 -->
+<div class="overlay" id="ovInc" role="dialog" aria-modal="true" aria-labelledby="incTitle">
+  <form class="sheet" id="incForm" novalidate>
+    <h2 id="incTitle">請求・収入を追加</h2>
+    <div class="grid">
+      <div><label for="iDate">計上日（請求日）</label><input type="date" id="iDate"></div>
+      <div><label for="iNo">請求番号</label><input id="iNo" placeholder="例：2026-011"></div>
+      <div class="full"><label for="iClient">取引先</label><input id="iClient" list="clientList"></div>
+      <div class="full"><label for="iProject">案件・内容</label><input id="iProject" list="projectList"></div>
+      <div><label for="iCur">通貨</label><select id="iCur"><option>JPY</option><option>EUR</option><option>USD</option></select></div>
+      <div id="iFxWrap"><label for="iFx">外貨額</label><input type="number" id="iFx" step="any" min="0"></div>
+      <div><label for="iJpy">計上額（円）</label><input type="number" id="iJpy" step="1" min="0"></div>
+      <div><label for="iStatus">状態</label><select id="iStatus"><option>未請求</option><option>請求済</option><option>入金済</option></select></div>
+      <div><label for="iPaidDate">入金日</label><input type="date" id="iPaidDate"></div>
+      <div><label for="iPaid">入金額（円）</label><input type="number" id="iPaid" step="1" min="0"></div>
+      <div class="full"><label for="iNote">メモ（換算レート、振込手数料など）</label><textarea id="iNote"></textarea></div>
+    </div>
+    <div class="confirm" id="incDelConfirm">この収入を削除します。元に戻せません。
+      <div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="danger" id="btnIncDelYes">削除する</button><button type="button" id="btnIncDelNo">やめる</button></div>
+    </div>
+    <div class="foot">
+      <button type="button" class="danger hidden" id="btnIncDelete">削除</button>
+      <div class="right"><button type="button" id="btnCancelInc">閉じる</button><button type="submit" class="primary">保存</button></div>
+    </div>
+  </form>
+</div>
+
+<datalist id="projectList"></datalist>
+<datalist id="clientList"></datalist>
+<div class="viewer" id="viewer"><img id="viewerImg" alt="領収書の写真"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  "use strict";
+  const APP_VERSION = 1;
+  const $ = id => document.getElementById(id);
+  const CATS = ["旅費交通費","通信費","消耗品費","会議費","接待交際費","新聞図書費","支払手数料","外注費","地代家賃","水道光熱費","広告宣伝費","租税公課","雑費"];
+  const ITEM_CAT = {"交通":"旅費交通費","宿泊":"旅費交通費","会議・交際":"接待交際費","その他":"旅費交通費"};
+  const DEFAULT_SETTINGS = {trade:"",name:"",capDom:15000,capEu:150,capOther:120,dayTrip:2000,dayStay:3000,dayEu:30,dayOther:25,lastBackup:null};
+  const yen = new Intl.NumberFormat("ja-JP",{style:"currency",currency:"JPY"});
+  const num2 = new Intl.NumberFormat("ja-JP",{minimumFractionDigits:2,maximumFractionDigits:2});
+
+  // ---------- 保存（IndexedDB。使えない環境ではメモリのみ） ----------
+  let idb=null; let memOnly=false;
+  const STORES=["entries","trips","incomes","photos","meta"];
+  function openDB(){ return new Promise(res=>{ try{ const r=indexedDB.open("keihi-cho",1);
+      r.onupgradeneeded=()=>{ const d=r.result; STORES.forEach(s=>{ if(!d.objectStoreNames.contains(s)) d.createObjectStore(s,{keyPath:"id"}); }); };
+      r.onsuccess=()=>res(r.result); r.onerror=()=>res(null); r.onblocked=()=>res(null);
+    }catch(e){ res(null); } }); }
+  function tx(store,mode,fn){ return new Promise((res,rej)=>{ if(!idb){ res(null); return; } const t=idb.transaction(store,mode); const s=t.objectStore(store); const out=fn(s); t.oncomplete=()=>res(out&&out.result!==undefined?out.result:out); t.onerror=()=>rej(t.error); t.onabort=()=>rej(t.error); }); }
+  const put=(store,obj)=>tx(store,"readwrite",s=>s.put(obj));
+  const getAll=store=>new Promise(res=>{ if(!idb){res([]);return;} const r=idb.transaction(store).objectStore(store).getAll(); r.onsuccess=()=>res(r.result||[]); r.onerror=()=>res([]); });
+  const getOne=(store,id)=>new Promise(res=>{ if(!idb){res(null);return;} const r=idb.transaction(store).objectStore(store).get(id); r.onsuccess=()=>res(r.result||null); r.onerror=()=>res(null); });
+  const del=(store,id)=>tx(store,"readwrite",s=>s.delete(id));
+
+  let entries=[], trips=[], incomes=[], settings={...DEFAULT_SETTINGS};
+  const photoCache=new Map();
+  const live=a=>a.filter(x=>!x.deleted);
+  function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+  function nowIso(){ return new Date().toISOString(); }
+
+  async function saveRec(store,arr,rec){ rec.updatedAt=nowIso(); const i=arr.findIndex(x=>x.id===rec.id); if(i>=0) arr[i]=rec; else arr.push(rec); if(!memOnly) await put(store,rec); }
+  async function softDelete(store,arr,id){ const r=arr.find(x=>x.id===id); if(!r) return; const t={id,deleted:true,updatedAt:nowIso()}; const i=arr.indexOf(r); arr[i]=t; if(!memOnly) await put(store,t); }
+  async function saveSettings(){ if(!memOnly) await put("meta",{id:"settings",...settings}); }
+
+  // ---------- 共通 ----------
+  function today(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+  function esc(s){ return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+  function jpyOf(e){ if(e.currency==="JPY") return Number(e.amount)||0; return (e.jpy===null||e.jpy===undefined||e.jpy==="")?null:Number(e.jpy); }
+  function sym(c){ return c==="EUR"?"€":(c==="USD"?"$":"¥"); }
+  function fmtAmt(e){ return e.currency==="JPY"? yen.format(Number(e.amount)||0) : sym(e.currency)+num2.format(Number(e.amount)||0); }
+  function toast(m){ const t=$("toast"); t.textContent=m; t.classList.add("on"); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("on"),2400); }
+  function tripById(id){ return live(trips).find(t=>t.id===id); }
+  function download(name,data,type){ const blob=data instanceof Blob?data:new Blob([data],{type:type||"text/plain"}); const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.append(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1500); }
+  async function photoUrl(id){ if(!id) return null; if(photoCache.has(id)) return photoCache.get(id); const p=await getOne("photos",id); if(!p||!p.blob) return null; const u=URL.createObjectURL(p.blob); photoCache.set(id,u); return u; }
+
+  // ---------- 画面 ----------
+  const VIEWS=["expenses","trips","income","summary","settings"];
+  function route(){ let v=(location.hash||"").slice(1); if(!VIEWS.includes(v)) v="expenses";
+    VIEWS.forEach(n=>$("view-"+n).classList.toggle("on",n===v));
+    document.querySelectorAll("nav.tabs a").forEach(a=>a.dataset.view===v?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
+    if(v==="summary") renderSummary(); if(v==="settings") renderSettings(); if(v==="income") renderIncome(); }
+  window.addEventListener("hashchange",route);
+
+  function renderHeader(){ $("appTitle").textContent=(settings.trade?settings.trade+" ":"")+"経費・収入帳";
+    const lb=settings.lastBackup; const days=lb?Math.floor((Date.now()-new Date(lb))/86400000):null;
+    $("lastBackup").textContent= lb? `最終バックアップ ${lb.slice(0,10)}` : "バックアップ未作成";
+    const hasData=live(entries).length+live(incomes).length+live(trips).length>0;
+    const b=$("banner");
+    if(memOnly){ b.textContent="このブラウザでは保存できません。ページを閉じると入力内容が消えます。SafariやChromeで開き直してください。"; b.hidden=false; }
+    else if(hasData && (days===null || days>=30)){ b.innerHTML='しばらくバックアップを作っていません。<a href="#settings">設定</a>からバックアップを書き出してください。'; b.hidden=false; }
+    else b.hidden=true; }
+
+  // 経費一覧
+  function months(){ const s=new Set(live(entries).filter(e=>!e.tripId).map(e=>(e.date||"").slice(0,7)).filter(Boolean)); s.add(today().slice(0,7)); return [...s].sort().reverse(); }
+  function rowHtml(e){ const chips=[]; chips.push(e.payer==="自分"?'<span class="chip mine">自分負担</span>':`<span class="chip">${esc(e.payer)}負担</span>`);
+    if(e.currency!=="JPY"&&jpyOf(e)===null) chips.push('<span class="chip warn">円の金額が未入力</span>'); if(e.photoId) chips.push('<span class="chip">写真あり</span>');
+    const j=jpyOf(e);
+    return `<li><button class="row" data-id="${esc(e.id)}"><span class="d">${esc((e.date||"").slice(5).replace("-","/"))}</span><span class="t"><b>${esc(e.payee||e.description||"（未入力）")}</b><small>${esc(e.payee&&e.description?e.description:"")} ${esc(e.tripId?e.itemType:e.category)}</small><span class="chips">${chips.join("")}</span></span><span class="a">${fmtAmt(e)}${e.currency!=="JPY"&&j!==null?`<small>${yen.format(j)}</small>`:""}</span></button></li>`; }
+  function renderExpenses(){ const sel=$("fMonth"), cur=sel.value, ms=months(); sel.innerHTML='<option value="all">すべて</option>'+ms.map(m=>`<option value="${m}">${m.replace("-","年")}月</option>`).join(""); sel.value=(cur&&[...sel.options].some(o=>o.value===cur))?cur:ms[0];
+    const m=sel.value; const list=live(entries).filter(e=>!e.tripId&&(m==="all"||(e.date||"").startsWith(m))).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+    $("expList").innerHTML=list.map(rowHtml).join(""); $("expList").classList.toggle("hidden",!list.length); $("expEmpty").classList.toggle("hidden",!!list.length);
+    const mine=list.filter(e=>e.payer==="自分").reduce((s,e)=>s+(jpyOf(e)||0),0); $("expCount").textContent=list.length?`${list.length}件・自分負担 ${yen.format(mine)}`:""; }
+  $("fMonth").addEventListener("change",renderExpenses);
+  $("expList").addEventListener("click",ev=>{ const b=ev.target.closest(".row"); if(b) openEntry({id:b.dataset.id}); });
+
+  // 出張
+  let currentTripId=null;
+  function renderTrips(){ const list=live(trips).sort((a,b)=>(b.start||"").localeCompare(a.start||""));
+    $("tripList").innerHTML=list.map(t=>{ const items=live(entries).filter(e=>e.tripId===t.id); const all=items.reduce((s,e)=>s+(jpyOf(e)||0),0), mine=items.filter(e=>e.payer==="自分").reduce((s,e)=>s+(jpyOf(e)||0),0); const st=t.status==="精算済"?"ok":(t.status==="計画"?"":"warn");
+      return `<li><button class="row" data-id="${esc(t.id)}"><span class="d">${esc((t.start||"").slice(5).replace("-","/"))}</span><span class="t"><b>${esc(t.name)}</b><small>${esc(t.destination||"")} ${esc(t.start||"")}〜${esc(t.end||"")}</small><span class="chips"><span class="chip ${st}">${esc(t.status)}</span><span class="chip ${t.payer==="自分"?"mine":""}">${esc(t.payer)}負担</span><span class="chip">${items.length}件</span></span></span><span class="a">${yen.format(all)}${mine!==all?`<small>自分 ${yen.format(mine)}</small>`:""}</span></button></li>`; }).join("");
+    $("tripList").classList.toggle("hidden",!list.length); $("tripEmpty").classList.toggle("hidden",!!list.length);
+    if(currentTripId){ if(tripById(currentTripId)) renderTripDetail(); else showTripList(); } }
+  $("tripList").addEventListener("click",ev=>{ const b=ev.target.closest(".row"); if(b){ currentTripId=b.dataset.id; $("tripListPane").classList.add("hidden"); $("tripDetailPane").classList.remove("hidden"); renderTripDetail(); window.scrollTo(0,0); } });
+  function showTripList(){ currentTripId=null; $("tripDetailPane").classList.add("hidden"); $("tripListPane").classList.remove("hidden"); }
+  $("btnBackTrips").addEventListener("click",showTripList);
+  function daysBetween(a,b){ if(!a||!b) return null; const d=(new Date(b+"T00:00:00")-new Date(a+"T00:00:00"))/86400000; return d>=0?d+1:null; }
+  function perDiemText(t){ const n=daysBetween(t.start,t.end); if(!n) return "日程を入れると表示されます"; let r;
+    if(t.region==="国内") r= n===1? yen.format(settings.dayTrip)+"/日" : yen.format(settings.dayStay)+"/日"; else if(t.region==="海外（欧州・北米）") r="€"+settings.dayEu+"/日"; else r="USD "+settings.dayOther+"/日";
+    return `${n}日 × ${r}（参考。事業主本人の日当は経費にならないため、集計には含めません）`; }
+  function capWarn(e,t){ if(!t||e.itemType!=="宿泊") return ""; const n=Math.max(1,Number(e.nights)||1); let per=null, cap, label;
+    if(t.region==="国内"){ cap=settings.capDom; label=yen.format(cap); const j=jpyOf(e); if(j!==null) per=j/n; }
+    else if(t.region==="海外（欧州・北米）"){ cap=settings.capEu; label="€"+cap; if(e.currency==="EUR") per=(Number(e.amount)||0)/n; }
+    else { cap=settings.capOther; label="USD "+cap; if(e.currency==="USD") per=(Number(e.amount)||0)/n; }
+    return (per!==null&&cap&&per>cap)?`宿泊費が規程の上限（1泊${label}）を超えています`:""; }
+  function renderTripDetail(){ const t=tripById(currentTripId); if(!t) return;
+    const items=live(entries).filter(e=>e.tripId===t.id).sort((a,b)=>(a.date||"").localeCompare(b.date||""));
+    $("tripCard").innerHTML=`<h2>${esc(t.name)}</h2><dl class="kv"><dt>日程</dt><dd>${esc(t.start||"")}〜${esc(t.end||"")}</dd><dt>行き先</dt><dd>${esc(t.destination||"")}（${esc(t.region)}）</dd><dt>目的</dt><dd>${esc(t.purpose||"")}</dd><dt>案件</dt><dd>${esc(t.project||"")}</dd><dt>負担</dt><dd>${esc(t.payer)}</dd><dt>状態</dt><dd>${esc(t.status)}</dd>${t.hours?`<dt>業務時間</dt><dd>${esc(t.hours)}時間</dd>`:""}${t.note?`<dt>メモ</dt><dd>${esc(t.note)}</dd>`:""}</dl>`;
+    $("tripItems").innerHTML=items.map(rowHtml).join(""); $("tripItems").classList.toggle("hidden",!items.length); $("tripItemsEmpty").classList.toggle("hidden",!!items.length);
+    const by={}; items.forEach(e=>{ by[e.itemType]=(by[e.itemType]||0)+(jpyOf(e)||0); });
+    const all=items.reduce((s,e)=>s+(jpyOf(e)||0),0), mine=items.filter(e=>e.payer==="自分").reduce((s,e)=>s+(jpyOf(e)||0),0);
+    const warns=items.map(e=>capWarn(e,t)).filter(Boolean), miss=items.filter(e=>e.currency!=="JPY"&&jpyOf(e)===null).length;
+    $("tripTotals").innerHTML=`<h3>合計</h3><table class="sum"><tbody>${["交通","宿泊","会議・交際","その他"].filter(k=>by[k]).map(k=>`<tr><td>${k}</td><td class="n">${yen.format(by[k])}</td></tr>`).join("")}</tbody><tfoot><tr><td>合計</td><td class="n">${yen.format(all)}</td></tr><tr><td>うち自分負担（経費）</td><td class="n">${yen.format(mine)}</td></tr>${t.budget?`<tr><td>予算</td><td class="n">${yen.format(Number(t.budget))}</td></tr>`:""}</tfoot></table><p class="note">日当：${esc(perDiemText(t))}</p>${miss?`<p class="note" style="color:var(--warn)">円の金額が未入力の外貨の費用が${miss}件あります。</p>`:""}${warns.map(w=>`<p class="note" style="color:var(--warn)">${esc(w)}</p>`).join("")}`; }
+  $("tripItems").addEventListener("click",ev=>{ const b=ev.target.closest(".row"); if(b) openEntry({id:b.dataset.id}); });
+
+  // 収入
+  function incYears(){ const s=new Set(live(incomes).map(i=>(i.date||"").slice(0,4)).filter(Boolean)); s.add(today().slice(0,4)); return [...s].sort().reverse(); }
+  function renderIncome(){ const sel=$("fIncYear"), cur=sel.value, ys=incYears(); sel.innerHTML=ys.map(y=>`<option>${y}</option>`).join(""); sel.value=ys.includes(cur)?cur:ys[0];
+    const list=live(incomes).filter(i=>(i.date||"").startsWith(sel.value)).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+    $("incList").innerHTML=list.map(i=>{ const st=i.status==="入金済"?"ok":(i.status==="請求済"?"warn":""); const chips=[`<span class="chip ${st}">${esc(i.status)}</span>`]; if(i.no) chips.push(`<span class="chip">${esc(i.no)}</span>`); if(i.jpy==null||i.jpy==="") chips.push('<span class="chip warn">計上額（円）が未入力</span>');
+      return `<li><button class="row" data-id="${esc(i.id)}"><span class="d">${esc((i.date||"").slice(5).replace("-","/"))}</span><span class="t"><b>${esc(i.client||"（取引先未入力）")}</b><small>${esc(i.project||"")}</small><span class="chips">${chips.join("")}</span></span><span class="a">${i.jpy!=null&&i.jpy!==""?yen.format(Number(i.jpy)):"—"}${i.currency!=="JPY"&&i.fx?`<small>${sym(i.currency)}${num2.format(Number(i.fx))}</small>`:""}</span></button></li>`; }).join("");
+    $("incList").classList.toggle("hidden",!list.length); $("incEmpty").classList.toggle("hidden",!!list.length);
+    $("incCount").textContent=list.length?`${list.length}件・${yen.format(list.reduce((s,i)=>s+(Number(i.jpy)||0),0))}`:""; }
+  $("fIncYear").addEventListener("change",renderIncome);
+  $("incList").addEventListener("click",ev=>{ const b=ev.target.closest(".row"); if(b) openIncome(b.dataset.id); });
+
+  // 集計
+  function years(){ const s=new Set([...live(entries).map(e=>(e.date||"").slice(0,4)),...live(incomes).map(i=>(i.date||"").slice(0,4))].filter(Boolean)); s.add(today().slice(0,4)); return [...s].sort().reverse(); }
+  function renderSummary(){ const sel=$("fYear"), cur=sel.value, ys=years(); sel.innerHTML=ys.map(y=>`<option>${y}</option>`).join(""); sel.value=ys.includes(cur)?cur:ys[0]; const y=sel.value;
+    const inc=live(incomes).filter(i=>(i.date||"").startsWith(y)); const sales=inc.reduce((s,i)=>s+(Number(i.jpy)||0),0); const unpaid=inc.filter(i=>i.status!=="入金済").reduce((s,i)=>s+(Number(i.jpy)||0),0);
+    const fxDiff=inc.filter(i=>i.status==="入金済"&&i.paid!=null&&i.paid!==""&&i.jpy!=null&&i.jpy!=="").reduce((s,i)=>s+(Number(i.paid)-Number(i.jpy)),0);
+    const mine=live(entries).filter(e=>(e.date||"").startsWith(y)&&e.payer==="自分"); const exp=mine.reduce((s,e)=>s+(jpyOf(e)||0),0);
+    $("tSales").textContent=yen.format(sales); $("tExp").textContent=yen.format(exp); $("tProfit").textContent=yen.format(sales-exp+fxDiff); $("tUnpaid").textContent=yen.format(unpaid);
+    const byCat={}; mine.forEach(e=>{ const c=e.category||"雑費"; byCat[c]=(byCat[c]||0)+(jpyOf(e)||0); });
+    const rows=CATS.filter(c=>byCat[c]).map(c=>`<tr><td>${c}</td><td class="n">${yen.format(byCat[c])}</td></tr>`).join("");
+    $("catTable").innerHTML=rows?`<thead><tr><th>勘定科目</th><th class="n">金額</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>合計</td><td class="n">${yen.format(exp)}</td></tr></tfoot>`:'<tbody><tr><td class="note">この年の自分負担の経費はまだありません。</td></tr></tbody>';
+    const bm={}; inc.forEach(i=>{ const m=(i.date||"").slice(5,7); bm[m]=bm[m]||{s:0,e:0}; bm[m].s+=Number(i.jpy)||0; }); mine.forEach(e=>{ const m=(e.date||"").slice(5,7); bm[m]=bm[m]||{s:0,e:0}; bm[m].e+=jpyOf(e)||0; });
+    const mr=Object.keys(bm).sort().map(m=>`<tr><td>${Number(m)}月</td><td class="n">${yen.format(bm[m].s)}</td><td class="n">${yen.format(bm[m].e)}</td></tr>`).join("");
+    $("monthTable").innerHTML=mr?`<thead><tr><th>月</th><th class="n">売上</th><th class="n">経費</th></tr></thead><tbody>${mr}</tbody>`:'<tbody><tr><td class="note">まだありません。</td></tr></tbody>';
+    const checks=[]; const missJ=live(entries).filter(e=>(e.date||"").startsWith(y)&&e.currency!=="JPY"&&jpyOf(e)===null).length; if(missJ) checks.push(`円の金額が未入力の外貨の経費が${missJ}件あります（集計に入っていません）。`);
+    const missI=inc.filter(i=>i.jpy==null||i.jpy==="").length; if(missI) checks.push(`計上額（円）が未入力の収入が${missI}件あります（集計に入っていません）。`);
+    if(fxDiff) checks.push(`入金額と計上額の差（為替差損益）：${yen.format(fxDiff)}。差引に含めています。`);
+    $("checkCard").innerHTML=`<h3>確認事項</h3>${checks.length?checks.map(c=>`<p class="note" style="margin:4px 0">${esc(c)}</p>`).join(""):'<p class="note" style="margin:0">未入力の項目はありません。</p>'}`; }
+  $("fYear").addEventListener("change",renderSummary);
+  const q=v=>{ const s=String(v??""); return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; };
+  function expCsv(y){ const head=["日付","区分","出張","支払先","内容","費用の種類","勘定科目","金額","通貨","円の金額","支払い方法","費用の負担","案件","写真","メモ"];
+    const rows=live(entries).filter(e=>(e.date||"").startsWith(y)).sort((a,b)=>(a.date||"").localeCompare(b.date||"")).map(e=>{ const t=e.tripId?tripById(e.tripId):null; const j=jpyOf(e); return [e.date,e.tripId?"出張":"経費",t?t.name:"",e.payee,e.description,e.tripId?e.itemType:"",e.category,e.amount,e.currency,j??"",e.payMethod,e.payer,e.project,e.photoId?"あり":"",e.note].map(q).join(","); });
+    return "﻿"+[head.join(","),...rows].join("\r\n"); }
+  function incCsv(y){ const head=["計上日","請求番号","取引先","案件・内容","通貨","外貨額","計上額（円）","状態","入金日","入金額（円）","差額","メモ"];
+    const rows=live(incomes).filter(i=>(i.date||"").startsWith(y)).sort((a,b)=>(a.date||"").localeCompare(b.date||"")).map(i=>{ const d=(i.paid!=null&&i.paid!==""&&i.jpy!=null&&i.jpy!=="")?Number(i.paid)-Number(i.jpy):""; return [i.date,i.no,i.client,i.project,i.currency,i.fx??"",i.jpy??"",i.status,i.paidDate,i.paid??"",d,i.note].map(q).join(","); });
+    return "﻿"+[head.join(","),...rows].join("\r\n"); }
+  $("btnCsv").addEventListener("click",()=>{ const y=$("fYear").value; download(`経費_${y}.csv`,expCsv(y),"text/csv"); });
+  $("btnCopyCsv").addEventListener("click",async()=>{ try{ await navigator.clipboard.writeText(expCsv($("fYear").value).slice(1)); toast("CSVをコピーしました"); }catch(e){ toast("コピーできませんでした"); } });
+  $("btnIncomeCsv").addEventListener("click",()=>{ const y=$("fIncYear").value; download(`収入_${y}.csv`,incCsv(y),"text/csv"); });
+
+  // ---------- 経費の入力 ----------
+  let editingEntryId=null, pendingPhoto=null, removePhoto=false, photoJob=0;
+  CATS.forEach(c=>{ const o=document.createElement("option"); o.textContent=c; $("eCat").append(o); });
+  function fillLists(){ const ps=new Set([...live(entries).map(e=>e.project),...live(trips).map(t=>t.project),...live(incomes).map(i=>i.project)].filter(Boolean)); $("projectList").innerHTML=[...ps].map(p=>`<option value="${esc(p)}"></option>`).join("");
+    const cs=new Set(live(incomes).map(i=>i.client).filter(Boolean)); $("clientList").innerHTML=[...cs].map(p=>`<option value="${esc(p)}"></option>`).join(""); }
+  function fillTripSelect(sel){ $("eTrip").innerHTML='<option value="">（出張ではない経費）</option>'+live(trips).sort((a,b)=>(b.start||"").localeCompare(a.start||"")).map(t=>`<option value="${esc(t.id)}">${esc(t.name)} ${esc(t.start||"")}</option>`).join(""); $("eTrip").value=sel||""; }
+  function syncForm(){ const inTrip=!!$("eTrip").value; $("itemTypeWrap").classList.toggle("hidden",!inTrip); $("nightsWrap").classList.toggle("hidden",!(inTrip&&$("eItemType").value==="宿泊")); $("jpyWrap").classList.toggle("hidden",$("eCur").value==="JPY"); $("entryTitle").textContent=editingEntryId?"費用を直す":(inTrip?"出張の費用を追加":"経費を追加");
+    const t=inTrip?tripById($("eTrip").value):null; const e=formEntry(); let w=capWarn(e,t); if((e.category==="会議費"||e.category==="接待交際費")&&!e.note) w=(w?w+"。":"")+"会議・接待は、相手の氏名・所属・目的をメモに残してください"; $("entryWarn").textContent=w; }
+  ["eTrip","eItemType","eCur","eAmount","eJpy","eNights","eCat","eNote"].forEach(id=>$(id).addEventListener("input",()=>{ if(id==="eTrip"&&!editingEntryId){ const t=tripById($("eTrip").value); if(t){ $("ePayer").value=t.payer||"自分"; if(t.project) $("eProject").value=t.project; $("eCat").value=ITEM_CAT[$("eItemType").value]; } }
+    if(id==="eItemType"&&$("eTrip").value) $("eCat").value=ITEM_CAT[$("eItemType").value]; syncForm(); }));
+  function formEntry(){ const cur=$("eCur").value, amt=$("eAmount").value===""?null:Number($("eAmount").value), jv=$("eJpy").value, inTrip=!!$("eTrip").value;
+    return {tripId:$("eTrip").value||null,date:$("eDate").value,payee:$("ePayee").value.trim(),description:$("eDesc").value.trim(),itemType:inTrip?$("eItemType").value:null,category:$("eCat").value,nights:inTrip&&$("eItemType").value==="宿泊"?Number($("eNights").value)||1:null,
+      amount:amt,currency:cur,jpy:cur==="JPY"?amt:(jv===""?null:Number(jv)),payMethod:$("ePay").value,payer:$("ePayer").value,project:$("eProject").value.trim(),note:$("eNote").value.trim()}; }
+  function setThumb(url){ const th=$("thumb"); th.dataset.url=url||""; if(url){ th.style.backgroundImage=`url("${url}")`; th.textContent=""; } else { th.style.backgroundImage=""; th.textContent="写真なし"; } $("btnRemovePhoto").classList.toggle("hidden",!url); }
+  async function openEntry({id=null,tripId=null,shoot=false}={}){
+    editingEntryId=id; pendingPhoto=null; removePhoto=false; photoJob++; $("photoStatus").textContent=""; $("delConfirm").classList.remove("on"); fillLists();
+    const e=id?live(entries).find(x=>x.id===id):null; fillTripSelect(e?e.tripId:tripId); const t=tripById($("eTrip").value);
+    $("eDate").value=e?e.date:today(); $("ePayee").value=e?e.payee||"":""; $("eDesc").value=e?e.description||"":""; $("eItemType").value=e&&e.itemType?e.itemType:"交通";
+    $("eCat").value=e?e.category:(t?"旅費交通費":"消耗品費"); $("eNights").value=e&&e.nights?e.nights:1; $("eAmount").value=e&&e.amount!=null?e.amount:""; $("eCur").value=e?e.currency:"JPY"; $("eJpy").value=e&&e.currency!=="JPY"&&e.jpy!=null?e.jpy:"";
+    $("ePay").value=e?e.payMethod||"現金":"現金"; $("ePayer").value=e?e.payer:(t?t.payer||"自分":"自分"); $("eProject").value=e?e.project||"":(t?t.project||"":""); $("eNote").value=e?e.note||"":"";
+    setThumb(e&&e.photoId?await photoUrl(e.photoId):null); $("btnDelete").classList.toggle("hidden",!e); syncForm(); $("ovEntry").classList.add("on");
+    if(shoot) $("fileInput").click(); }
+  function closeEntry(){ $("ovEntry").classList.remove("on"); photoJob++; }
+  $("btnCancelEntry").addEventListener("click",closeEntry);
+  $("btnShotExpense").addEventListener("click",()=>openEntry({shoot:true}));
+  $("btnManualExpense").addEventListener("click",()=>openEntry({}));
+  $("btnShotInTrip").addEventListener("click",()=>openEntry({tripId:currentTripId,shoot:true}));
+  $("btnManualInTrip").addEventListener("click",()=>openEntry({tripId:currentTripId}));
+  $("btnShotTrip").addEventListener("click",()=>{ const t=live(trips).sort((a,b)=>(b.start||"").localeCompare(a.start||""))[0]; if(!t){ toast("先に出張を登録してください"); return; } openEntry({tripId:t.id,shoot:true}); });
+  $("btnPickPhoto").addEventListener("click",()=>$("fileInput").click());
+  $("btnRemovePhoto").addEventListener("click",()=>{ pendingPhoto=null; removePhoto=true; setThumb(null); });
+  $("thumb").addEventListener("click",()=>{ const u=$("thumb").dataset.url; if(u){ $("viewerImg").src=u; $("viewer").classList.add("on"); } });
+  $("viewer").addEventListener("click",()=>$("viewer").classList.remove("on"));
+  async function shrink(file){ try{ const bmp=await createImageBitmap(file); const s=Math.min(1,1600/Math.max(bmp.width,bmp.height)); const c=document.createElement("canvas"); c.width=Math.round(bmp.width*s); c.height=Math.round(bmp.height*s); c.getContext("2d").drawImage(bmp,0,0,c.width,c.height); return await new Promise(r=>c.toBlob(b=>r(b||file),"image/jpeg",0.82)); }catch(e){ return file; } }
+  $("fileInput").addEventListener("change",async ev=>{ const f=ev.target.files&&ev.target.files[0]; ev.target.value=""; if(!f) return; const job=++photoJob; $("photoStatus").textContent="写真を準備しています…";
+    const blob=await shrink(f); if(job!==photoJob) return; pendingPhoto=blob; removePhoto=false; setThumb(URL.createObjectURL(blob)); $("photoStatus").textContent="写真を添付しました。日付・支払先・金額を入れて保存してください。"; $("eAmount").focus(); });
+  $("entryForm").addEventListener("submit",async ev=>{ ev.preventDefault(); const e=formEntry();
+    if(!e.date){ toast("日付を入れてください"); $("eDate").focus(); return; }
+    if(e.amount===null||isNaN(e.amount)){ toast("金額を入れてください"); $("eAmount").focus(); return; }
+    const prev=editingEntryId?live(entries).find(x=>x.id===editingEntryId):null; let photoId=prev?prev.photoId||null:null;
+    try{
+      if(removePhoto&&photoId){ if(!memOnly) await del("photos",photoId); photoCache.delete(photoId); photoId=null; }
+      if(pendingPhoto){ if(photoId&&!memOnly) await del("photos",photoId); photoId=uid(); if(!memOnly) await put("photos",{id:photoId,blob:pendingPhoto,type:pendingPhoto.type||"image/jpeg"}); photoCache.set(photoId,URL.createObjectURL(pendingPhoto)); }
+      await saveRec("entries",entries,{id:prev?prev.id:uid(),...e,photoId,createdAt:prev?prev.createdAt:nowIso()});
+      toast("保存しました"); closeEntry(); renderAll();
+    }catch(err){ toast("保存できませんでした。端末の空き容量を確認してください"); } });
+  $("btnDelete").addEventListener("click",()=>$("delConfirm").classList.add("on"));
+  $("btnDelNo").addEventListener("click",()=>$("delConfirm").classList.remove("on"));
+  $("btnDelYes").addEventListener("click",async()=>{ const e=live(entries).find(x=>x.id===editingEntryId); if(!e) return; if(e.photoId&&!memOnly) await del("photos",e.photoId); await softDelete("entries",entries,e.id); toast("削除しました"); closeEntry(); renderAll(); });
+
+  // ---------- 出張の入力 ----------
+  let editingTripId=null;
+  function openTrip(id){ editingTripId=id||null; fillLists(); $("tripDelConfirm").classList.remove("on"); const t=id?tripById(id):null;
+    $("tripTitle").textContent=t?"出張の内容を直す":"出張を登録"; $("tName").value=t?t.name:""; $("tPurpose").value=t?t.purpose||"":""; $("tDest").value=t?t.destination||"":""; $("tRegion").value=t?t.region:"国内";
+    $("tStart").value=t?t.start||"":today(); $("tEnd").value=t?t.end||"":today(); $("tProject").value=t?t.project||"":""; $("tPayer").value=t?t.payer:"自分"; $("tStatus").value=t?t.status:"計画";
+    $("tBudget").value=t&&t.budget!=null?t.budget:""; $("tHours").value=t&&t.hours!=null?t.hours:""; $("tNote").value=t?t.note||"":""; $("btnTripDelete").classList.toggle("hidden",!t); $("ovTrip").classList.add("on"); }
+  $("btnNewTrip").addEventListener("click",()=>openTrip(null));
+  $("btnEditTrip").addEventListener("click",()=>openTrip(currentTripId));
+  $("btnCancelTrip").addEventListener("click",()=>$("ovTrip").classList.remove("on"));
+  $("tripForm").addEventListener("submit",async ev=>{ ev.preventDefault(); const name=$("tName").value.trim(); if(!name){ toast("出張名を入れてください"); $("tName").focus(); return; }
+    if($("tStart").value&&$("tEnd").value&&$("tEnd").value<$("tStart").value){ toast("帰着日が出発日より前になっています"); return; }
+    const prev=editingTripId?tripById(editingTripId):null; const id=prev?prev.id:uid();
+    await saveRec("trips",trips,{id,name,purpose:$("tPurpose").value.trim(),destination:$("tDest").value.trim(),region:$("tRegion").value,start:$("tStart").value,end:$("tEnd").value,project:$("tProject").value.trim(),payer:$("tPayer").value,status:$("tStatus").value,
+      budget:$("tBudget").value===""?null:Number($("tBudget").value),hours:$("tHours").value===""?null:Number($("tHours").value),note:$("tNote").value.trim(),createdAt:prev?prev.createdAt:nowIso()});
+    $("ovTrip").classList.remove("on"); currentTripId=id; $("tripListPane").classList.add("hidden"); $("tripDetailPane").classList.remove("hidden"); toast("保存しました"); renderAll(); });
+  $("btnTripDelete").addEventListener("click",()=>$("tripDelConfirm").classList.add("on"));
+  $("btnTripDelNo").addEventListener("click",()=>$("tripDelConfirm").classList.remove("on"));
+  $("btnTripDelYes").addEventListener("click",async()=>{ for(const e of live(entries).filter(x=>x.tripId===editingTripId)){ await saveRec("entries",entries,{...e,tripId:null,itemType:null,nights:null}); }
+    await softDelete("trips",trips,editingTripId); $("ovTrip").classList.remove("on"); showTripList(); toast("削除しました"); renderAll(); });
+  $("btnTripSheet").addEventListener("click",async()=>{ const t=tripById(currentTripId); if(!t) return; const items=live(entries).filter(e=>e.tripId===t.id).sort((a,b)=>(a.date||"").localeCompare(b.date||""));
+    const all=items.reduce((s,e)=>s+(jpyOf(e)||0),0), mine=items.filter(e=>e.payer==="自分").reduce((s,e)=>s+(jpyOf(e)||0),0);
+    const rows=items.map(e=>`<tr><td>${esc(e.date)}</td><td>${esc(e.itemType||"")}</td><td>${esc(e.payee)}</td><td>${esc(e.description)}</td><td class="n">${fmtAmt(e)}</td><td class="n">${jpyOf(e)===null?"未入力":yen.format(jpyOf(e))}</td><td>${esc(e.payMethod)}</td><td>${esc(e.payer)}</td><td>${e.photoId?"あり":""}</td></tr>`).join("");
+    const owner=[settings.trade,settings.name?"事業主："+settings.name:""].filter(Boolean).join("　");
+    const html=`<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>出張精算書 ${esc(t.name)}</title><style>body{font-family:"Hiragino Sans","BIZ UDPGothic",Meiryo,sans-serif;margin:24px;color:#1d2733}h1{font-size:20px}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #9aa8b6;padding:5px 6px;text-align:left}td.n{text-align:right}dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;font-size:13px}dt{color:#5d6b7a}dd{margin:0}.sig{margin-top:32px;text-align:right}</style></head><body><h1>出張精算書</h1><p>${esc(owner)}　作成日：${today()}</p><dl><dt>出張名</dt><dd>${esc(t.name)}</dd><dt>目的・業務内容</dt><dd>${esc(t.purpose)}</dd><dt>行き先</dt><dd>${esc(t.destination)}（${esc(t.region)}）</dd><dt>日程</dt><dd>${esc(t.start)}〜${esc(t.end)}</dd><dt>案件</dt><dd>${esc(t.project)}</dd><dt>費用の負担</dt><dd>${esc(t.payer)}</dd>${t.hours?`<dt>業務時間</dt><dd>${esc(t.hours)}時間</dd>`:""}${t.note?`<dt>メモ</dt><dd>${esc(t.note)}</dd>`:""}</dl><h2 style="font-size:15px;margin-top:20px">費用の明細</h2><table><thead><tr><th>日付</th><th>種類</th><th>支払先</th><th>内容</th><th>金額</th><th>円</th><th>支払い方法</th><th>負担</th><th>領収書</th></tr></thead><tbody>${rows||'<tr><td colspan="9">なし</td></tr>'}</tbody><tfoot><tr><td colspan="5">合計</td><td class="n">${yen.format(all)}</td><td colspan="3"></td></tr><tr><td colspan="5">うち自分負担（経費）</td><td class="n">${yen.format(mine)}</td><td colspan="3"></td></tr></tfoot></table><p style="font-size:12px">日当（参考）：${esc(perDiemText(t))}</p><p class="sig">${esc(settings.name||"")}</p></body></html>`;
+    download(`出張精算書_${(t.start||"").replace(/-/g,"")}_${t.name.replace(/[\\/:*?"<>|\s]+/g,"_")}.html`,html,"text/html"); });
+
+  // ---------- 収入の入力 ----------
+  let editingIncId=null;
+  function syncInc(){ $("iFxWrap").classList.toggle("hidden",$("iCur").value==="JPY"); }
+  $("iCur").addEventListener("input",syncInc);
+  $("iStatus").addEventListener("input",()=>{ if($("iStatus").value==="入金済"){ if(!$("iPaidDate").value) $("iPaidDate").value=today(); if($("iPaid").value===""&&$("iCur").value==="JPY") $("iPaid").value=$("iJpy").value; } });
+  function openIncome(id){ editingIncId=id||null; fillLists(); $("incDelConfirm").classList.remove("on"); const i=id?live(incomes).find(x=>x.id===id):null;
+    $("incTitle").textContent=i?"収入を直す":"請求・収入を追加"; $("iDate").value=i?i.date:today(); $("iNo").value=i?i.no||"":""; $("iClient").value=i?i.client||"":""; $("iProject").value=i?i.project||"":"";
+    $("iCur").value=i?i.currency:"JPY"; $("iFx").value=i&&i.fx!=null?i.fx:""; $("iJpy").value=i&&i.jpy!=null?i.jpy:""; $("iStatus").value=i?i.status:"請求済"; $("iPaidDate").value=i?i.paidDate||"":""; $("iPaid").value=i&&i.paid!=null?i.paid:""; $("iNote").value=i?i.note||"":"";
+    $("btnIncDelete").classList.toggle("hidden",!i); syncInc(); $("ovInc").classList.add("on"); }
+  $("btnNewIncome").addEventListener("click",()=>openIncome(null));
+  $("btnCancelInc").addEventListener("click",()=>$("ovInc").classList.remove("on"));
+  $("incForm").addEventListener("submit",async ev=>{ ev.preventDefault(); if(!$("iDate").value){ toast("計上日を入れてください"); return; } if(!$("iClient").value.trim()){ toast("取引先を入れてください"); $("iClient").focus(); return; }
+    const cur=$("iCur").value; let jpy=$("iJpy").value===""?null:Number($("iJpy").value); if(cur==="JPY"&&jpy===null&&$("iFx").value!=="") jpy=Number($("iFx").value);
+    const prev=editingIncId?live(incomes).find(x=>x.id===editingIncId):null;
+    await saveRec("incomes",incomes,{id:prev?prev.id:uid(),date:$("iDate").value,no:$("iNo").value.trim(),client:$("iClient").value.trim(),project:$("iProject").value.trim(),currency:cur,fx:cur==="JPY"?null:($("iFx").value===""?null:Number($("iFx").value)),jpy,status:$("iStatus").value,
+      paidDate:$("iPaidDate").value,paid:$("iPaid").value===""?null:Number($("iPaid").value),note:$("iNote").value.trim(),createdAt:prev?prev.createdAt:nowIso()});
+    $("ovInc").classList.remove("on"); toast("保存しました"); renderAll(); });
+  $("btnIncDelete").addEventListener("click",()=>$("incDelConfirm").classList.add("on"));
+  $("btnIncDelNo").addEventListener("click",()=>$("incDelConfirm").classList.remove("on"));
+  $("btnIncDelYes").addEventListener("click",async()=>{ await softDelete("incomes",incomes,editingIncId); $("ovInc").classList.remove("on"); toast("削除しました"); renderAll(); });
+
+  // ---------- 設定・バックアップ ----------
+  const SET_FIELDS=[["sTrade","trade",false],["sName","name",false],["sCapDom","capDom",true],["sCapEu","capEu",true],["sCapOther","capOther",true],["sDayTrip","dayTrip",true],["sDayStay","dayStay",true],["sDayEu","dayEu",true],["sDayOther","dayOther",true]];
+  function renderSettings(){ SET_FIELDS.forEach(([el,k])=>{ $(el).value=settings[k]??""; }); }
+  $("setForm").addEventListener("submit",async ev=>{ ev.preventDefault(); SET_FIELDS.forEach(([el,k,isNum])=>{ const v=$(el).value; settings[k]=isNum?(v===""?DEFAULT_SETTINGS[k]:Number(v)):v.trim(); }); await saveSettings(); renderHeader(); toast("設定を保存しました"); });
+  function blobToDataUrl(b){ return new Promise(r=>{ const fr=new FileReader(); fr.onload=()=>r(fr.result); fr.onerror=()=>r(null); fr.readAsDataURL(b); }); }
+  async function dataUrlToBlob(u){ const r=await fetch(u); return await r.blob(); }
+  $("btnBackup").addEventListener("click",async()=>{ const st=$("backupStatus"); st.textContent="書き出しています…";
+    const data={app:"keihi-cho",version:APP_VERSION,exportedAt:nowIso(),settings:{...settings,lastBackup:undefined},entries,trips,incomes,photos:[]};
+    if($("withPhotos").checked){ const ids=new Set(live(entries).map(e=>e.photoId).filter(Boolean)); for(const id of ids){ const p=await getOne("photos",id); if(p&&p.blob){ const u=await blobToDataUrl(p.blob); if(u) data.photos.push({id,dataUrl:u}); } } }
+    const name=`経費収入帳_バックアップ_${today()}.json`; download(name,JSON.stringify(data),"application/json");
+    settings.lastBackup=nowIso(); await saveSettings(); renderHeader(); st.textContent=`「${name}」を書き出しました（写真${data.photos.length}枚）。iCloud DriveやGoogleドライブに保存してください。`; });
+  $("btnRestore").addEventListener("click",()=>$("restoreInput").click());
+  function mergeArr(store,arr,incoming){ let n=0; const ops=[]; (incoming||[]).forEach(r=>{ if(!r||!r.id) return; const cur=arr.find(x=>x.id===r.id); if(!cur||(r.updatedAt||"")>(cur.updatedAt||"")){ if(cur) arr[arr.indexOf(cur)]=r; else arr.push(r); ops.push(r); n++; } }); return {n,ops}; }
+  $("restoreInput").addEventListener("change",async ev=>{ const f=ev.target.files&&ev.target.files[0]; ev.target.value=""; if(!f) return; const st=$("backupStatus");
+    try{ const data=JSON.parse(await f.text()); if(data.app!=="keihi-cho") throw new Error("not ours");
+      const a=mergeArr("entries",entries,data.entries), b=mergeArr("trips",trips,data.trips), c=mergeArr("incomes",incomes,data.incomes);
+      if(!memOnly){ for(const r of a.ops) await put("entries",r); for(const r of b.ops) await put("trips",r); for(const r of c.ops) await put("incomes",r); }
+      let ph=0; for(const p of (data.photos||[])){ if(!p.id||!p.dataUrl) continue; const exists=await getOne("photos",p.id); if(!exists){ const blob=await dataUrlToBlob(p.dataUrl); if(!memOnly) await put("photos",{id:p.id,blob,type:blob.type}); ph++; } }
+      if(data.settings){ const keep=settings.lastBackup; const s={...data.settings}; delete s.lastBackup; if(!settings.trade&&!settings.name) settings={...settings,...s}; settings.lastBackup=keep; await saveSettings(); }
+      st.textContent=`読み込みました：経費${a.n}件・出張${b.n}件・収入${c.n}件・写真${ph}枚を更新しました。同じ記録は、新しく直した方を残しています。`; renderAll(); renderSettings();
+    }catch(e){ st.textContent="このファイルは読み込めません。このアプリで書き出したバックアップ（.json）を選んでください。"; } });
+
+  // ---------- 閉じる操作・起動 ----------
+  [["ovEntry",closeEntry],["ovTrip",()=>$("ovTrip").classList.remove("on")],["ovInc",()=>$("ovInc").classList.remove("on")]].forEach(([id,fn])=>$(id).addEventListener("click",ev=>{ if(ev.target.id===id) fn(); }));
+  document.addEventListener("keydown",ev=>{ if(ev.key!=="Escape") return; if($("viewer").classList.contains("on")) $("viewer").classList.remove("on"); else if($("ovEntry").classList.contains("on")) closeEntry(); else { $("ovTrip").classList.remove("on"); $("ovInc").classList.remove("on"); } });
+  function renderAll(){ renderHeader(); renderExpenses(); renderTrips(); renderIncome(); if(location.hash==="#summary") renderSummary(); }
+
+  (async()=>{
+    idb=await openDB(); if(!idb) memOnly=true;
+    if(!memOnly){ [entries,trips,incomes]=await Promise.all([getAll("entries"),getAll("trips"),getAll("incomes")]); const s=await getOne("meta","settings"); if(s){ const {id,...rest}=s; settings={...DEFAULT_SETTINGS,...rest}; }
+      try{ if(navigator.storage&&navigator.storage.persist) await navigator.storage.persist(); }catch(e){} }
+    route(); renderAll(); renderSettings();
+    if(!settings.trade&&!settings.name&&!live(entries).length&&!live(incomes).length&&!location.hash){ location.hash="#settings"; toast("はじめに屋号と氏名を入れてください"); }
+  })();
+})();
+</script>
+</body>
+</html>
