@@ -39,7 +39,7 @@ nav.tabs a[aria-current="page"]{background:var(--accent);color:var(--accent-ink)
 section.view{display:none;margin-top:14px}
 section.view.on{display:block}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
-button{font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px 12px;cursor:pointer;font-weight:700}
+button{word-break:keep-all;overflow-wrap:anywhere;font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px 12px;cursor:pointer;font-weight:700}
 button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 button.danger{color:var(--mine);border-color:var(--mine)}
 button.ghost{background:transparent}
@@ -177,7 +177,7 @@ details.card summary{cursor:pointer;font-weight:700}
     <div id="tripListPane">
       <div class="actions">
         <button class="primary big" id="btnNewTrip">出張を登録</button>
-        <button class="big" id="btnShotTrip">直近の出張に領収書を追加</button>
+        <button class="big" id="btnShotTrip">直近の出張に<wbr>領収書を追加</button>
       </div>
       <details class="card" id="tripBulkBox">
         <summary>過去の出張をまとめて書き出す</summary>
@@ -210,7 +210,7 @@ details.card summary{cursor:pointer;font-weight:700}
   <section class="view" id="view-income">
     <div class="actions">
       <button class="primary big" id="btnNewIncome">請求・収入を追加</button>
-      <button class="big" id="btnNewIncomePlan">これから請求する分を追加</button>
+      <button class="big" id="btnNewIncomePlan">これから<wbr>請求する分を追加</button>
     </div>
     <h3 class="secttl">入金待ち（入金予定日の順）</h3>
     <ul class="rows" id="incOpenList"></ul>
@@ -253,7 +253,7 @@ details.card summary{cursor:pointer;font-weight:700}
     <div class="card">
       <h3>領収書・書類をまとめて保存</h3>
       <p class="note" style="margin:0 0 8px">選んだ年の領収書（経費・出張）と、収入の添付書類を1つのZIPファイルにして保存します。領収書は「証憑／年／勘定科目」のフォルダーに、「日付_取引先_金額」（例：20261208_Amazon_2980.jpg）の名前で入ります。一覧のCSVも入ります。電子帳簿保存法の保存用に、パソコンの決まったフォルダーへそのまま置けます。</p>
-      <button type="button" class="primary" id="btnZip">この年の領収書・書類をZIPで保存</button>
+      <button type="button" class="primary" id="btnZip">この年の領収書・書類を<wbr>ZIPで保存</button>
       <div class="status" id="zipStatus" style="margin-top:6px"></div>
     </div>
   </section>
@@ -285,8 +285,8 @@ details.card summary{cursor:pointer;font-weight:700}
       <h3>バックアップと端末間の受け渡し</h3>
       <p class="note" style="margin-top:0">データはこの端末のブラウザの中にだけ保存されます。月に1回はバックアップを書き出し、iCloud DriveやGoogleドライブに置いてください。別の端末で「バックアップを読み込む」と、新しい方の内容で合わさります。</p>
       <div class="actions">
-        <button class="primary" id="btnBackup">バックアップを書き出す</button>
-        <button id="btnRestore">バックアップを読み込む</button>
+        <button class="primary" id="btnBackup">バックアップを<wbr>書き出す</button>
+        <button id="btnRestore">バックアップを<wbr>読み込む</button>
       </div>
       <label style="display:flex;gap:8px;align-items:center;font-weight:400;color:var(--ink)"><input type="checkbox" id="withPhotos" style="width:auto" checked> 領収書の写真・PDFと収入の書類も含める（ファイルが大きくなります）</label>
       <input type="file" id="restoreInput" accept=".json,application/json" class="hidden">
@@ -361,7 +361,7 @@ details.card summary{cursor:pointer;font-weight:700}
   <form class="sheet" id="tripForm" novalidate>
     <h2 id="tripTitle">出張を登録</h2>
     <div class="card" id="readBox" style="padding:10px;margin-bottom:12px">
-      <button type="button" id="btnReadIcs" style="width:100%">カレンダーの予定（.icsファイル・複数可）から読み込む</button>
+      <button type="button" id="btnReadIcs" style="width:100%">カレンダーの予定（.icsファイル・複数可）<wbr>から読み込む</button>
       <input type="file" id="icsInput" accept=".ics,text/calendar" multiple class="hidden">
       <div id="icsPick" class="hidden" style="margin-top:8px">
         <div class="note" style="margin-bottom:4px">出張にする予定を選んでください（往路と復路など、複数選ぶと1つの出張にまとめます）。</div>
@@ -523,7 +523,7 @@ details.card summary{cursor:pointer;font-weight:700}
       if(start){ let y=+start.slice(0,4); if(em<+m[2]) y++; end=validYmd(`${y}-${pad2(em)}-${pad2(m[5])}`)||start; } s=s.replace(m[0]," "); }
     else { const d=takeDate(s); start=d.date; end=d.date; s=d.rest; }
     if((m=/(取引先|先方|相手先|お客様)\s*負担/.exec(s))){ payer="取引先"; s=s.replace(m[0]," "); } else if((m=/自己負担|自分負担/.exec(s))) s=s.replace(m[0]," ");
-    if((m=/日帰り/.exec(s))&&start&&!end) end=start;
+    if((m=/日帰り/.exec(s))){ s=s.replace(m[0]," "); if(start) end=start; }
     return {name:tidy(s).slice(0,100)||l.slice(0,100),start,end,payer}; }
 
   // ---------- ZIPファイルを作る（外部の部品を使わず、この画面の中で作る。圧縮はしない） ----------
