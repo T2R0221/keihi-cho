@@ -4,6 +4,8 @@
 
 **開くURL**：https://t2r0221.github.io/keihi-cho/
 
+**使い方マニュアル**：[manual.md](manual.md)（Webで読む：https://t2r0221.github.io/keihi-cho/manual.html ）
+
 ## できること
 
 - **経費**：領収書の写真かPDFを添付して、日付・支払先・金額・勘定科目を記録する。文字の入ったPDF（ネット通販の領収書など）は、日付・金額・支払先を自動で読み取る（読み取りはこの端末の中だけで行う）
