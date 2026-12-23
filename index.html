@@ -107,6 +107,21 @@ ol.steps li{margin:3px 0}
 .viewer{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:40}
 .viewer.on{display:flex}
 .viewer img{max-width:96%;max-height:90%}
+.status.err{color:var(--mine)}
+.chip.due{background:var(--accent-soft);color:var(--accent)}
+.secttl{font-size:.92rem;margin:16px 0 6px;color:var(--muted)}
+details.card summary{cursor:pointer;font-weight:700}
+.dupbox{margin-top:10px;padding:10px;border-radius:8px;background:var(--warn-soft);font-size:.86rem}
+.dupbox b{color:var(--warn)} .dupbox ul{margin:6px 0;padding-left:1.2em} .dupbox li{margin:3px 0}
+.dupbox button{margin-left:6px;padding:3px 8px;font-size:.8rem}
+.bprev{list-style:none;margin:8px 0;padding:0} .bprev li{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--line);font-size:.88rem}
+.bprev li input{width:auto;margin-top:4px} .bprev li.dup{background:var(--warn-soft)} .bprev small{display:block;color:var(--warn)}
+.att{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}
+.att li{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--paper)}
+.att a{flex:1;min-width:0;font-weight:700;text-decoration:none;overflow-wrap:anywhere}
+.att button{padding:4px 8px;font-size:.78rem;font-weight:400}
+.icsrow{display:flex;gap:8px;align-items:flex-start;font-weight:400;color:var(--ink);margin:0}
+.icsrow input{width:auto;margin-top:4px}
 </style>
 </head>
 <body>
@@ -130,10 +145,31 @@ ol.steps li{margin:3px 0}
       <button class="primary big" id="btnShotExpense">領収書を撮って追加</button>
       <button class="big" id="btnManualExpense">手で入力して追加</button>
     </div>
+    <div class="actions" style="margin-top:-6px">
+      <button id="btnPending">領収書待ちに追加</button>
+      <button id="btnPlan">購入予定を追加</button>
+    </div>
+    <div class="card hidden" id="pendBox">
+      <h3>領収書待ち</h3>
+      <ul class="rows" id="pendList"></ul>
+      <p class="note" id="pendSum" style="margin:8px 0 0"></p>
+    </div>
+    <details class="card" id="bulkBox">
+      <summary>買ったものをまとめて書き出す</summary>
+      <p class="note">1行に1品ずつ、わかる範囲で書いてください。日付と金額は自動で拾います。例：「USB-Cケーブル 2本 Amazon 6月 2000円」「プリンター 2026/3/15 3.5万円」</p>
+      <textarea id="bulkText" style="min-height:110px"></textarea>
+      <div style="display:flex;gap:8px;margin-top:6px;align-items:center;flex-wrap:wrap"><button type="button" class="primary" id="btnBulk">読み取って確認</button><span class="status" id="bulkStatus"></span></div>
+      <div id="bulkPrev" class="hidden"><ul class="bprev" id="bulkPrevList"></ul><div style="display:flex;gap:8px"><button type="button" class="primary" id="btnBulkGo">チェックしたものを追加</button><button type="button" id="btnBulkCancel">やめる</button></div></div>
+    </details>
+    <div class="card hidden" id="planBox">
+      <h3>購入予定</h3>
+      <ul class="rows" id="planList"></ul>
+      <p class="note" id="planSum" style="margin:8px 0 0"></p>
+    </div>
     <div class="filters"><label for="fMonth" style="margin:0">表示する月</label><select id="fMonth"></select><span id="expCount"></span></div>
     <ul class="rows" id="expList"></ul>
     <div class="empty hidden" id="expEmpty">この月の経費はまだありません。領収書を撮るか、手で入力して追加してください。</div>
-    <p class="note">出張の費用は「出張」タブで、その出張の中に入力します。家賃や光熱費は、事業で使った分の金額を入れ、メモに割合を書いてください。</p>
+    <p class="note">出張の費用は「出張」タブで、その出張の中に入力します。家賃や光熱費は、事業で使った分の金額を入れ、メモに割合を書いてください。買ったのに領収書が見つからないものは「領収書待ち」に、これから買うものは「購入予定」に入れておくと、経費の集計には入らずに残せます。</p>
   </section>
 
   <!-- 出張 -->
@@ -143,6 +179,13 @@ ol.steps li{margin:3px 0}
         <button class="primary big" id="btnNewTrip">出張を登録</button>
         <button class="big" id="btnShotTrip">直近の出張に領収書を追加</button>
       </div>
+      <details class="card" id="tripBulkBox">
+        <summary>過去の出張をまとめて書き出す</summary>
+        <p class="note">1行に1件ずつ、覚えている範囲で書いてください。日付は自動で拾います。費用はあとから各出張の中に入れられます。例：「4/14〜4/18 大阪 展示会」「5/21 名古屋 打合せ 取引先負担」</p>
+        <textarea id="tripBulkText" style="min-height:110px"></textarea>
+        <div style="display:flex;gap:8px;margin-top:6px;align-items:center;flex-wrap:wrap"><button type="button" class="primary" id="btnTripBulk">読み取って確認</button><span class="status" id="tripBulkStatus"></span></div>
+        <div id="tripBulkPrev" class="hidden"><ul class="bprev" id="tripBulkPrevList"></ul><div style="display:flex;gap:8px"><button type="button" class="primary" id="btnTripBulkGo">チェックしたものを登録</button><button type="button" id="btnTripBulkCancel">やめる</button></div></div>
+      </details>
       <ul class="rows" id="tripList"></ul>
       <div class="empty hidden" id="tripEmpty">出張はまだ登録されていません。「出張を登録」から、行き先・日程・目的を入れてください。</div>
     </div>
@@ -167,17 +210,26 @@ ol.steps li{margin:3px 0}
   <section class="view" id="view-income">
     <div class="actions">
       <button class="primary big" id="btnNewIncome">請求・収入を追加</button>
-      <button class="big" id="btnIncomeCsv">収入をCSVで保存</button>
+      <button class="big" id="btnNewIncomePlan">これから請求する分を追加</button>
     </div>
-    <div class="filters"><label for="fIncYear" style="margin:0">年</label><select id="fIncYear"></select><span id="incCount"></span></div>
+    <h3 class="secttl">入金待ち（入金予定日の順）</h3>
+    <ul class="rows" id="incOpenList"></ul>
+    <div class="empty hidden" id="incOpenEmpty">入金待ちの請求はありません。</div>
+    <div id="incPlanWrap" class="hidden">
+      <h3 class="secttl">未請求（これから請求する分）</h3>
+      <ul class="rows" id="incPlanList"></ul>
+    </div>
+    <div class="filters" style="margin-top:16px"><label for="fIncYear" style="margin:0">年</label><select id="fIncYear"></select><span id="incCount"></span></div>
     <ul class="rows" id="incList"></ul>
     <div class="empty hidden" id="incEmpty">この年の収入はまだありません。請求書を出したら「請求・収入を追加」から記録してください。</div>
-    <p class="note">外貨で請求した場合は、計上日のレートで円に換算した額を「計上額（円）」に入れます。入金されたら、入金日と円での入金額を入れてください。差額は為替差損益として集計されます。</p>
+    <p class="note">外貨で請求した場合は、計上日のレートで円に換算した額を「計上額（円）」に入れます。入金されたら、開いて「入金された」を押し、入金日と円での入金額を入れてください。差額は為替差損益として集計されます。</p>
+    <div class="actions"><button id="btnIncomeCsv">収入をCSVで保存</button></div>
   </section>
 
   <!-- 集計 -->
   <section class="view" id="view-summary">
     <div class="filters"><label for="fYear" style="margin:0">年</label><select id="fYear"></select></div>
+    <p class="note hidden" id="sumPlan" style="margin:0 0 8px"></p>
     <div class="tiles">
       <div class="tile"><div class="l">売上（計上額）</div><div class="v" id="tSales">—</div></div>
       <div class="tile"><div class="l">経費（自分負担）</div><div class="v" id="tExp">—</div></div>
@@ -198,6 +250,12 @@ ol.steps li{margin:3px 0}
       <button id="btnCsv">経費をCSVで保存</button>
       <button id="btnCopyCsv">経費のCSVをコピー</button>
     </div>
+    <div class="card">
+      <h3>領収書・書類をまとめて保存</h3>
+      <p class="note" style="margin:0 0 8px">選んだ年の領収書（経費・出張）と、収入の添付書類を1つのZIPファイルにして保存します。領収書は「証憑／年／勘定科目」のフォルダーに、「日付_取引先_金額」（例：20261208_Amazon_2980.jpg）の名前で入ります。一覧のCSVも入ります。電子帳簿保存法の保存用に、パソコンの決まったフォルダーへそのまま置けます。</p>
+      <button type="button" class="primary" id="btnZip">この年の領収書・書類をZIPで保存</button>
+      <div class="status" id="zipStatus" style="margin-top:6px"></div>
+    </div>
   </section>
 
   <!-- 設定 -->
@@ -207,7 +265,9 @@ ol.steps li{margin:3px 0}
       <div class="grid">
         <div><label for="sTrade">屋号</label><input id="sTrade" placeholder="例：〇〇デザイン"></div>
         <div><label for="sName">事業主の氏名</label><input id="sName"></div>
+        <div><label for="sStart">開業日（任意）</label><input type="date" id="sStart"></div>
       </div>
+      <p class="note" style="margin:4px 0 0">開業日を入れると、それより前に買ったものに「開業前の購入」の印が付きます（開業前の購入は、経費か資産かの扱いを確認してください）。</p>
       <h3 style="margin-top:14px">出張旅費規程の基準</h3>
       <p class="note" style="margin-top:0">宿泊費が上限を超えたときに注意を出します。日当は参考表示のみで、事業主本人の日当は経費になりません。</p>
       <div class="grid">
@@ -228,7 +288,7 @@ ol.steps li{margin:3px 0}
         <button class="primary" id="btnBackup">バックアップを書き出す</button>
         <button id="btnRestore">バックアップを読み込む</button>
       </div>
-      <label style="display:flex;gap:8px;align-items:center;font-weight:400;color:var(--ink)"><input type="checkbox" id="withPhotos" style="width:auto" checked> 領収書の写真も含める（ファイルが大きくなります）</label>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:400;color:var(--ink)"><input type="checkbox" id="withPhotos" style="width:auto" checked> 領収書の写真・PDFと収入の書類も含める（ファイルが大きくなります）</label>
       <input type="file" id="restoreInput" accept=".json,application/json" class="hidden">
       <p class="status" id="backupStatus"></p>
     </div>
@@ -237,10 +297,11 @@ ol.steps li{margin:3px 0}
       <ol class="steps">
         <li>はじめに、この画面で屋号・氏名・旅費規程の基準を入れて保存します。</li>
         <li>スマホでは、ブラウザの共有メニューから「ホーム画面に追加」をすると、アプリのように開けて、データも消えにくくなります。</li>
-        <li>経費は「経費」タブで、領収書の写真を撮って日付・支払先・金額を入れます。家賃や光熱費は、事業で使った分の金額を入れます。</li>
-        <li>出張は「出張」タブで登録し、その中に交通費・宿泊費を入れます。終わったら「精算書を保存」します。</li>
-        <li>請求書を出したら「収入」タブに記録し、入金されたら入金日と金額を入れます。</li>
-        <li>確定申告のときは「集計」タブの勘定科目ごとの合計を使います。CSVで書き出して表計算ソフトでも開けます。</li>
+        <li>経費は「経費」タブで、領収書の写真かPDFを添付して日付・支払先・金額を入れます。家賃や光熱費は、事業で使った分の金額を入れます。</li>
+        <li>領収書が見つからないものは「領収書待ち」、これから買うものは「購入予定」に入れます。見つかったら・買ったら、開いて「経費にする」を押します。</li>
+        <li>出張は「出張」タブで登録し、その中に交通費・宿泊費を入れます。カレンダーの予定（.icsファイル）からも読み込めます。終わったら「精算書を保存」します。</li>
+        <li>請求書を出したら「収入」タブに記録し、入金予定日を入れておきます。入金されたら「入金された」を押して入金日と金額を入れます。</li>
+        <li>確定申告のときは「集計」タブの勘定科目ごとの合計を使います。CSVで書き出して表計算ソフトでも開けます。領収書はZIPでまとめて保存できます。</li>
         <li>スマホとパソコンの両方で使うときは、入力した方でバックアップを書き出し、もう一方で読み込みます。</li>
       </ol>
     </div>
@@ -258,15 +319,17 @@ ol.steps li{margin:3px 0}
     <div class="photo">
       <div class="thumb" id="thumb" title="写真を拡大">写真なし</div>
       <div>
-        <input type="file" id="fileInput" accept="image/*" class="hidden">
-        <button type="button" id="btnPickPhoto">写真を選ぶ・撮る</button>
-        <button type="button" class="ghost hidden" id="btnRemovePhoto">写真を外す</button>
+        <input type="file" id="fileInput" accept="image/*,application/pdf,.pdf" class="hidden">
+        <button type="button" id="btnPickPhoto">写真・PDFを選ぶ</button>
+        <button type="button" class="ghost hidden" id="btnRemovePhoto">領収書を外す</button>
         <div class="status" id="photoStatus"></div>
       </div>
     </div>
     <div class="grid">
-      <div class="full"><label for="eTrip">出張</label><select id="eTrip"></select></div>
+      <div class="full" id="stageWrap"><label for="eStage">状態</label><select id="eStage"><option value="record">経費として記録する（領収書あり）</option><option value="pending">購入済み・領収書待ち（あとで探す）</option><option value="planned">購入予定（まだ注文していない）</option></select></div>
+      <div class="full" id="tripPickWrap"><label for="eTrip">出張</label><select id="eTrip"></select></div>
       <div><label for="eDate">日付</label><input type="date" id="eDate"></div>
+      <div class="full hidden" id="tripHint"><button type="button" class="ghost" id="btnUseTrip" style="width:100%;text-align:left;font-weight:400;border-style:dashed"></button></div>
       <div><label for="ePayee">支払先</label><input id="ePayee" placeholder="例：JR東日本"></div>
       <div class="full"><label for="eDesc">内容</label><input id="eDesc" placeholder="例：新幹線 東京→名古屋"></div>
       <div id="itemTypeWrap"><label for="eItemType">費用の種類</label><select id="eItemType"><option>交通</option><option>宿泊</option><option>会議・交際</option><option>その他</option></select></div>
@@ -281,12 +344,14 @@ ol.steps li{margin:3px 0}
       <div class="full"><label for="eNote">メモ（按分の割合、接待の相手の氏名・所属・目的など）</label><textarea id="eNote"></textarea></div>
     </div>
     <div class="status" id="entryWarn"></div>
+    <div class="dupbox hidden" id="entryDup"></div>
     <div class="confirm" id="delConfirm">この費用を削除します。元に戻せません。
       <div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="danger" id="btnDelYes">削除する</button><button type="button" id="btnDelNo">やめる</button></div>
     </div>
     <div class="foot">
       <button type="button" class="danger hidden" id="btnDelete">削除</button>
-      <div class="right"><button type="button" id="btnCancelEntry">閉じる</button><button type="submit" class="primary">保存</button></div>
+      <button type="button" class="hidden" id="btnBought">購入した（経費にする）</button>
+      <div class="right"><button type="button" id="btnCancelEntry">閉じる</button><button type="submit" class="primary" id="btnSaveEntry">保存</button></div>
     </div>
   </form>
 </div>
@@ -295,6 +360,17 @@ ol.steps li{margin:3px 0}
 <div class="overlay" id="ovTrip" role="dialog" aria-modal="true" aria-labelledby="tripTitle">
   <form class="sheet" id="tripForm" novalidate>
     <h2 id="tripTitle">出張を登録</h2>
+    <div class="card" id="readBox" style="padding:10px;margin-bottom:12px">
+      <button type="button" id="btnReadIcs" style="width:100%">カレンダーの予定（.icsファイル・複数可）から読み込む</button>
+      <input type="file" id="icsInput" accept=".ics,text/calendar" multiple class="hidden">
+      <div id="icsPick" class="hidden" style="margin-top:8px">
+        <div class="note" style="margin-bottom:4px">出張にする予定を選んでください（往路と復路など、複数選ぶと1つの出張にまとめます）。</div>
+        <div id="icsList" style="display:grid;gap:4px;max-height:180px;overflow:auto"></div>
+        <button type="button" class="primary" id="btnIcsUse" style="margin-top:6px">選んだ予定で入力する</button>
+      </div>
+      <div class="status" id="readStatus"></div>
+      <p class="note" style="margin:4px 0 0">.icsファイルは、カレンダーアプリで予定を書き出したものや、航空券・ホテルの予約メールに添付されたものが使えます。読み込みはこの端末の中だけで行います。</p>
+    </div>
     <div class="grid">
       <div class="full"><label for="tName">出張名</label><input id="tName" placeholder="例：名古屋 取引先打合せ"></div>
       <div class="full"><label for="tPurpose">目的・業務内容</label><textarea id="tPurpose"></textarea></div>
@@ -310,6 +386,7 @@ ol.steps li{margin:3px 0}
       <div class="full"><label for="tNote">メモ（訪問先・日程など）</label><textarea id="tNote"></textarea></div>
     </div>
     <p class="note">「費用の負担」は、この出張で入力する費用の初期値になります。取引先が旅費を負担する出張は「取引先」にしてください（自分の経費には入りません）。</p>
+    <div class="dupbox hidden" id="tripDup"></div>
     <div class="confirm" id="tripDelConfirm">この出張を削除します。中の費用は、出張の外の経費として残ります。
       <div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="danger" id="btnTripDelYes">削除する</button><button type="button" id="btnTripDelNo">やめる</button></div>
     </div>
@@ -325,24 +402,31 @@ ol.steps li{margin:3px 0}
   <form class="sheet" id="incForm" novalidate>
     <h2 id="incTitle">請求・収入を追加</h2>
     <div class="grid">
+      <div class="full"><label for="iStatus">状態</label><select id="iStatus"><option>未請求</option><option>請求済</option><option>入金済</option></select></div>
       <div><label for="iDate">計上日（請求日）</label><input type="date" id="iDate"></div>
       <div><label for="iNo">請求番号</label><input id="iNo" placeholder="例：2026-011"></div>
       <div class="full"><label for="iClient">取引先</label><input id="iClient" list="clientList"></div>
       <div class="full"><label for="iProject">案件・内容</label><input id="iProject" list="projectList"></div>
       <div><label for="iCur">通貨</label><select id="iCur"><option>JPY</option><option>EUR</option><option>USD</option></select></div>
       <div id="iFxWrap"><label for="iFx">外貨額</label><input type="number" id="iFx" step="any" min="0"></div>
-      <div><label for="iJpy">計上額（円）</label><input type="number" id="iJpy" step="1" min="0"></div>
-      <div><label for="iStatus">状態</label><select id="iStatus"><option>未請求</option><option>請求済</option><option>入金済</option></select></div>
-      <div><label for="iPaidDate">入金日</label><input type="date" id="iPaidDate"></div>
-      <div><label for="iPaid">入金額（円）</label><input type="number" id="iPaid" step="1" min="0"></div>
+      <div><label for="iJpy" id="iJpyLabel">計上額（円）</label><input type="number" id="iJpy" step="1" min="0"></div>
+      <div><label for="iDue">入金予定日</label><input type="date" id="iDue"></div>
+      <div id="iPaidDateWrap"><label for="iPaidDate">入金日</label><input type="date" id="iPaidDate"></div>
+      <div id="iPaidWrap"><label for="iPaid">入金額（円）</label><input type="number" id="iPaid" step="1" min="0"></div>
+      <div class="full"><label>根拠書類（請求書・発注書など）</label>
+        <ul class="att" id="iAttList"></ul>
+        <input type="file" id="iAttInput" accept="application/pdf,.pdf,image/*" multiple class="hidden">
+        <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap"><button type="button" id="btnIncAttach">書類（PDF・写真）を添付</button><span class="status" id="iAttStatus"></span></div></div>
       <div class="full"><label for="iNote">メモ（換算レート、振込手数料など）</label><textarea id="iNote"></textarea></div>
     </div>
+    <div class="status" id="incWarn"></div>
     <div class="confirm" id="incDelConfirm">この収入を削除します。元に戻せません。
       <div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="danger" id="btnIncDelYes">削除する</button><button type="button" id="btnIncDelNo">やめる</button></div>
     </div>
     <div class="foot">
       <button type="button" class="danger hidden" id="btnIncDelete">削除</button>
-      <div class="right"><button type="button" id="btnCancelInc">閉じる</button><button type="submit" class="primary">保存</button></div>
+      <button type="button" class="hidden" id="btnIncPaid">入金された</button>
+      <div class="right"><button type="button" id="btnCancelInc">閉じる</button><button type="submit" class="primary" id="btnSaveInc">保存</button></div>
     </div>
   </form>
 </div>
@@ -355,11 +439,11 @@ ol.steps li{margin:3px 0}
 <script>
 (() => {
   "use strict";
-  const APP_VERSION = 1;
+  const APP_VERSION = 2;
   const $ = id => document.getElementById(id);
-  const CATS = ["旅費交通費","通信費","消耗品費","会議費","接待交際費","新聞図書費","支払手数料","外注費","地代家賃","水道光熱費","広告宣伝費","租税公課","雑費"];
+  const CATS = ["旅費交通費","通信費","消耗品費","会議費","接待交際費","新聞図書費","支払手数料","支払報酬","外注費","地代家賃","水道光熱費","広告宣伝費","租税公課","雑費"];
   const ITEM_CAT = {"交通":"旅費交通費","宿泊":"旅費交通費","会議・交際":"接待交際費","その他":"旅費交通費"};
-  const DEFAULT_SETTINGS = {trade:"",name:"",capDom:15000,capEu:150,capOther:120,dayTrip:2000,dayStay:3000,dayEu:30,dayOther:25,lastBackup:null};
+  const DEFAULT_SETTINGS = {trade:"",name:"",startDate:"",capDom:15000,capEu:150,capOther:120,dayTrip:2000,dayStay:3000,dayEu:30,dayOther:25,lastBackup:null};
   const yen = new Intl.NumberFormat("ja-JP",{style:"currency",currency:"JPY"});
   const num2 = new Intl.NumberFormat("ja-JP",{minimumFractionDigits:2,maximumFractionDigits:2});
 
@@ -396,6 +480,68 @@ ol.steps li{margin:3px 0}
   function tripById(id){ return live(trips).find(t=>t.id===id); }
   function download(name,data,type){ const blob=data instanceof Blob?data:new Blob([data],{type:type||"text/plain"}); const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.append(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1500); }
   async function photoUrl(id){ if(!id) return null; if(photoCache.has(id)) return photoCache.get(id); const p=await getOne("photos",id); if(!p||!p.blob) return null; const u=URL.createObjectURL(p.blob); photoCache.set(id,u); return u; }
+  const isPdfFile=f=>!!f&&(f.type==="application/pdf"||/\.pdf$/i.test(f.name||""));
+  const isActual=e=>!e.planned&&!e.pending;
+  const preStart=e=>!!(settings.startDate&&e.date&&e.date<settings.startDate&&!e.tripId);
+
+  // ---------- 重複の確認（名前が違っても、日付・金額が近ければ知らせる） ----------
+  const normName=x=>String(x||"").normalize("NFKC").toLowerCase().replace(/[\s\-_・、。,.()（）「」\[\]\/:：]/g,"");
+  function nameSim(a,b){ a=normName(a); b=normName(b); if(!a||!b) return 0; if(a===b) return 1; if(Math.min(a.length,b.length)>=2&&(a.includes(b)||b.includes(a))) return .9;
+    const bg=x=>{ const m=new Map(); for(let i=0;i<x.length-1;i++){ const k=x.slice(i,i+2); m.set(k,(m.get(k)||0)+1); } return m; };
+    const A=bg(a), B=bg(b); let inter=0; A.forEach((v,k)=>{ inter+=Math.min(v,B.get(k)||0); }); return 2*inter/(Math.max(a.length-1,1)+Math.max(b.length-1,1)); }
+  const dayGap=(a,b)=>Math.abs(Date.parse(a)-Date.parse(b))/864e5;
+  function entryLike(a,b){ const ja=jpyOf(a), jb=jpyOf(b); const amtEq=ja!==null&&jb!==null&&ja>0&&ja===jb; const amtClose=ja!==null&&jb!==null&&ja>0&&jb>0&&Math.abs(ja-jb)<=Math.max(ja,jb)*0.1;
+    const ns=Math.max(nameSim(a.description,b.description), nameSim(a.description||a.payee,b.description||b.payee));
+    if(a.tripId&&b.tripId) return a.tripId===b.tripId&&a.date===b.date&&amtEq&&ns>=.8;
+    const win=(a.pending||b.pending||a.planned||b.planned)?45:3; const unk=!a.date||!b.date, dateClose=!unk&&dayGap(a.date,b.date)<=win;
+    return (amtClose&&(dateClose||unk)) || (ns>=.5&&(dateClose||unk||amtClose)); }
+  function tripLike(a,b){ const as=a.start, ae=a.end||a.start, bs=b.start, be=b.end||b.start; if(as&&bs) return as<=be&&bs<=ae;
+    return Math.max(nameSim(a.name,b.name),nameSim(a.destination,b.destination))>=.5; }
+  const stageName=e=>e.planned?"購入予定":(e.pending?"領収書待ち":(e.tripId?"出張の費用":"経費"));
+  const entryLabel=e=>`${e.date||"日付なし"} ${e.description||e.payee||"（名前なし）"}${e.payee&&e.description?"（"+e.payee+"）":""} ${(e.amount===null||e.amount===undefined)?"金額未定":fmtAmt(e)}［${stageName(e)}］`;
+  const tripLabel=t=>`${t.name||"（名前なし）"} ${t.start||"日付なし"}〜${t.end||""}［${t.status||""}］`;
+
+  // ---------- まとめ書き出しの読み取り（この端末の中だけで、日付と金額を拾う） ----------
+  const pad2=n=>String(n).padStart(2,"0");
+  function pastDate(m,d){ const t=new Date(), y=t.getFullYear(); const s=`${y}-${pad2(m)}-${pad2(d)}`; return s>today()?`${y-1}-${pad2(m)}-${pad2(d)}`:s; }
+  function validYmd(s){ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||""); if(!m) return ""; const d=new Date(+m[1],+m[2]-1,+m[3]); return d.getMonth()===+m[2]-1&&d.getDate()===+m[3]?s:""; }
+  function takeDate(s){ let m;
+    if((m=/(\d{4})\s*[\/\-.年]\s*(\d{1,2})\s*[\/\-.月]\s*(\d{1,2})\s*日?/.exec(s))) return {date:validYmd(`${m[1]}-${pad2(m[2])}-${pad2(m[3])}`),rest:s.replace(m[0]," ")};
+    if((m=/(\d{1,2})\s*月\s*(\d{1,2})\s*日/.exec(s))) return {date:validYmd(pastDate(+m[1],+m[2])),rest:s.replace(m[0]," ")};
+    if((m=/(^|[^\d.])(\d{1,2})\/(\d{1,2})(?![\d\/])/.exec(s))) return {date:validYmd(pastDate(+m[2],+m[3])),rest:s.replace(m[0],m[1]+" ")};
+    if((m=/(\d{1,2})\s*月(?:頃|ごろ|中|末|初め)?/.exec(s))&&+m[1]>=1&&+m[1]<=12) return {date:validYmd(pastDate(+m[1],1)),rest:s.replace(m[0]," ")};
+    return {date:"",rest:s}; }
+  function takeAmount(s){ let m;
+    if((m=/(\d+(?:\.\d+)?)\s*万\s*円?(?:くらい|ぐらい|程度|前後)?/.exec(s))) return {amount:Math.round(Number(m[1])*10000),rest:s.replace(m[0]," ")};
+    if((m=/[¥￥]\s*(\d[\d,]*)/.exec(s))||(m=/(\d[\d,]*)\s*円(?:くらい|ぐらい|程度|前後)?/.exec(s))) return {amount:Number(m[1].replace(/,/g,"")),rest:s.replace(m[0]," ")};
+    return {amount:null,rest:s}; }
+  const tidy=s=>s.replace(/\s+/g," ").replace(/^[\s、,・]+|[\s、,・]+$/g,"").trim();
+  function parseItemLine(l){ const a=takeAmount(l), d=takeDate(a.rest); return {date:d.date,amount:a.amount,description:tidy(d.rest)||l}; }
+  function parseTripLine(l){ let s=l, start="", end="", payer="自分", m;
+    if((m=/(?:(\d{4})\s*[\/\-.年]\s*)?(\d{1,2})\s*[\/月]\s*(\d{1,2})\s*日?\s*[〜~\-–ー]\s*(?:(\d{1,2})\s*[\/月]\s*)?(\d{1,2})\s*日?/.exec(s))){
+      start=m[1]?validYmd(`${m[1]}-${pad2(m[2])}-${pad2(m[3])}`):validYmd(pastDate(+m[2],+m[3])); const em=m[4]?+m[4]:+m[2];
+      if(start){ let y=+start.slice(0,4); if(em<+m[2]) y++; end=validYmd(`${y}-${pad2(em)}-${pad2(m[5])}`)||start; } s=s.replace(m[0]," "); }
+    else { const d=takeDate(s); start=d.date; end=d.date; s=d.rest; }
+    if((m=/(取引先|先方|相手先|お客様)\s*負担/.exec(s))){ payer="取引先"; s=s.replace(m[0]," "); } else if((m=/自己負担|自分負担/.exec(s))) s=s.replace(m[0]," ");
+    if((m=/日帰り/.exec(s))&&start&&!end) end=start;
+    return {name:tidy(s).slice(0,100)||l.slice(0,100),start,end,payer}; }
+
+  // ---------- ZIPファイルを作る（外部の部品を使わず、この画面の中で作る。圧縮はしない） ----------
+  const CRC_T=(()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; t[n]=c>>>0; } return t; })();
+  function crc32(u8){ let c=0xFFFFFFFF; for(let i=0;i<u8.length;i++) c=CRC_T[(c^u8[i])&0xFF]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+  function makeZip(files){ const enc=new TextEncoder(), parts=[], central=[]; let off=0; const d=new Date();
+    const dt=((d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1))&0xFFFF, dd=(((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate())&0xFFFF;
+    for(const f of files){ const name=enc.encode(f.name), data=f.data, crc=crc32(data);
+      const lh=new DataView(new ArrayBuffer(30)); lh.setUint32(0,0x04034b50,true); lh.setUint16(4,20,true); lh.setUint16(6,0x0800,true); lh.setUint16(8,0,true); lh.setUint16(10,dt,true); lh.setUint16(12,dd,true);
+      lh.setUint32(14,crc,true); lh.setUint32(18,data.length,true); lh.setUint32(22,data.length,true); lh.setUint16(26,name.length,true); lh.setUint16(28,0,true);
+      parts.push(new Uint8Array(lh.buffer),name,data);
+      const ch=new DataView(new ArrayBuffer(46)); ch.setUint32(0,0x02014b50,true); ch.setUint16(4,20,true); ch.setUint16(6,20,true); ch.setUint16(8,0x0800,true); ch.setUint16(10,0,true); ch.setUint16(12,dt,true); ch.setUint16(14,dd,true);
+      ch.setUint32(16,crc,true); ch.setUint32(20,data.length,true); ch.setUint32(24,data.length,true); ch.setUint16(28,name.length,true); ch.setUint32(42,off,true);
+      central.push(new Uint8Array(ch.buffer),name); off+=30+name.length+data.length; }
+    const csize=central.reduce((s,x)=>s+x.length,0); const end=new DataView(new ArrayBuffer(22)); end.setUint32(0,0x06054b50,true); end.setUint16(8,files.length,true); end.setUint16(10,files.length,true); end.setUint32(12,csize,true); end.setUint32(16,off,true);
+    return new Blob([...parts,...central,new Uint8Array(end.buffer)],{type:"application/zip"}); }
+  const fnSafe=s=>String(s||"").normalize("NFKC").replace(/[\\/:*?"<>|\r\n\t#&'%]+/g," ").replace(/[()（）]/g," ").replace(/\s+/g,"").slice(0,40);
+  const extOf=(name,type)=>{ const m=String(name||"").match(/\.([A-Za-z0-9]{2,5})$/); if(m) return m[1].toLowerCase(); if(/pdf/.test(type||"")) return "pdf"; if(/png/.test(type||"")) return "png"; return "jpg"; };
 
   // ---------- 画面 ----------
   const VIEWS=["expenses","trips","income","summary","settings"];
@@ -415,23 +561,35 @@ ol.steps li{margin:3px 0}
     else b.hidden=true; }
 
   // 経費一覧
-  function months(){ const s=new Set(live(entries).filter(e=>!e.tripId).map(e=>(e.date||"").slice(0,7)).filter(Boolean)); s.add(today().slice(0,7)); return [...s].sort().reverse(); }
-  function rowHtml(e){ const chips=[]; chips.push(e.payer==="自分"?'<span class="chip mine">自分負担</span>':`<span class="chip">${esc(e.payer)}負担</span>`);
-    if(e.currency!=="JPY"&&jpyOf(e)===null) chips.push('<span class="chip warn">円の金額が未入力</span>'); if(e.photoId) chips.push('<span class="chip">写真あり</span>');
-    const j=jpyOf(e);
-    return `<li><button class="row" data-id="${esc(e.id)}"><span class="d">${esc((e.date||"").slice(5).replace("-","/"))}</span><span class="t"><b>${esc(e.payee||e.description||"（未入力）")}</b><small>${esc(e.payee&&e.description?e.description:"")} ${esc(e.tripId?e.itemType:e.category)}</small><span class="chips">${chips.join("")}</span></span><span class="a">${fmtAmt(e)}${e.currency!=="JPY"&&j!==null?`<small>${yen.format(j)}</small>`:""}</span></button></li>`; }
+  function months(){ const s=new Set(live(entries).filter(e=>!e.tripId&&isActual(e)).map(e=>(e.date||"").slice(0,7)).filter(Boolean)); s.add(today().slice(0,7)); return [...s].sort().reverse(); }
+  function rowHtml(e){ const chips=[];
+    if(e.planned) chips.push('<span class="chip warn">購入予定</span>'); else if(e.pending) chips.push('<span class="chip warn">領収書待ち</span>');
+    else chips.push(e.payer==="自分"?'<span class="chip mine">自分負担</span>':`<span class="chip">${esc(e.payer)}負担</span>`);
+    if(e.currency!=="JPY"&&jpyOf(e)===null) chips.push('<span class="chip warn">円の金額が未入力</span>'); if(e.photoId) chips.push(`<span class="chip">${e.photoType==="pdf"?"PDFあり":"写真あり"}</span>`);
+    if(preStart(e)) chips.push('<span class="chip">開業前の購入</span>');
+    const j=jpyOf(e); const noAmt=e.amount===null||e.amount===undefined;
+    const ds=e.date?((e.pending||e.planned)&&e.date.slice(0,4)!==today().slice(0,4)?e.date.slice(2,7):e.date.slice(5)).replace("-","/"):"—";
+    const head=e.pending||e.planned?(e.description||e.payee):(e.payee||e.description), sub=e.description&&e.payee?(e.pending||e.planned?e.payee:e.description):"";
+    return `<li><button class="row" data-id="${esc(e.id)}"><span class="d">${esc(ds)}</span><span class="t"><b>${esc(head||"（未入力）")}</b><small>${esc(sub)} ${esc(e.tripId?e.itemType:e.category)}</small><span class="chips">${chips.join("")}</span></span><span class="a">${noAmt?"<small>金額未定</small>":fmtAmt(e)}${!noAmt&&e.currency!=="JPY"&&j!==null?`<small>${yen.format(j)}</small>`:""}</span></button></li>`; }
   function renderExpenses(){ const sel=$("fMonth"), cur=sel.value, ms=months(); sel.innerHTML='<option value="all">すべて</option>'+ms.map(m=>`<option value="${m}">${m.replace("-","年")}月</option>`).join(""); sel.value=(cur&&[...sel.options].some(o=>o.value===cur))?cur:ms[0];
-    const m=sel.value; const list=live(entries).filter(e=>!e.tripId&&(m==="all"||(e.date||"").startsWith(m))).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+    const sumJ=a=>a.reduce((s,e)=>s+(jpyOf(e)||0),0);
+    const plans=live(entries).filter(e=>e.planned).sort((a,b)=>(a.date||"").localeCompare(b.date||""));
+    $("planList").innerHTML=plans.map(rowHtml).join(""); $("planBox").classList.toggle("hidden",!plans.length);
+    $("planSum").textContent=plans.length?`${plans.length}件・見込み ${yen.format(sumJ(plans))}。まだ経費ではありません。購入したら、開いて「購入した（経費にする）」を押してください。`:"";
+    const pends=live(entries).filter(e=>e.pending).sort((a,b)=>(a.date||"9999").localeCompare(b.date||"9999"));
+    $("pendList").innerHTML=pends.map(rowHtml).join(""); $("pendBox").classList.toggle("hidden",!pends.length);
+    $("pendSum").textContent=pends.length?`${pends.length}件・おおよそ ${yen.format(sumJ(pends))}。買ったが、まだ経費に入れていないものです。領収書が見つかったら、開いて「領収書を見つけた（経費にする）」を押してください。`:"";
+    const m=sel.value; const list=live(entries).filter(e=>!e.tripId&&isActual(e)&&(m==="all"||(e.date||"").startsWith(m))).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
     $("expList").innerHTML=list.map(rowHtml).join(""); $("expList").classList.toggle("hidden",!list.length); $("expEmpty").classList.toggle("hidden",!!list.length);
     const mine=list.filter(e=>e.payer==="自分").reduce((s,e)=>s+(jpyOf(e)||0),0); $("expCount").textContent=list.length?`${list.length}件・自分負担 ${yen.format(mine)}`:""; }
   $("fMonth").addEventListener("change",renderExpenses);
-  $("expList").addEventListener("click",ev=>{ const b=ev.target.closest(".row"); if(b) openEntry({id:b.dataset.id}); });
+  ["expList","pendList","planList"].forEach(id=>$(id).addEventListener("click",ev=>{ const b=ev.target.closest(".row"); if(b) openEntry({id:b.dataset.id}); }));
 
   // 出張
   let currentTripId=null;
   function renderTrips(){ const list=live(trips).sort((a,b)=>(b.start||"").localeCompare(a.start||""));
     $("tripList").innerHTML=list.map(t=>{ const items=live(entries).filter(e=>e.tripId===t.id); const all=items.reduce((s,e)=>s+(jpyOf(e)||0),0), mine=items.filter(e=>e.payer==="自分").reduce((s,e)=>s+(jpyOf(e)||0),0); const st=t.status==="精算済"?"ok":(t.status==="計画"?"":"warn");
-      return `<li><button class="row" data-id="${esc(t.id)}"><span class="d">${esc((t.start||"").slice(5).replace("-","/"))}</span><span class="t"><b>${esc(t.name)}</b><small>${esc(t.destination||"")} ${esc(t.start||"")}〜${esc(t.end||"")}</small><span class="chips"><span class="chip ${st}">${esc(t.status)}</span><span class="chip ${t.payer==="自分"?"mine":""}">${esc(t.payer)}負担</span><span class="chip">${items.length}件</span></span></span><span class="a">${yen.format(all)}${mine!==all?`<small>自分 ${yen.format(mine)}</small>`:""}</span></button></li>`; }).join("");
+      return `<li><button class="row" data-id="${esc(t.id)}"><span class="d">${esc((t.start||"").slice(5).replace("-","/"))}</span><span class="t"><b>${esc(t.name)}</b><small>${esc(t.destination||"")} ${esc(t.start||"")}〜${esc(t.end||"")}</small><span class="chips"><span class="chip ${st}">${esc(t.status)}</span><span class="chip ${t.payer==="自分"?"mine":""}">${esc(t.payer)}負担</span>${items.length?`<span class="chip">${items.length}件</span>`:(t.status==="計画"?"":'<span class="chip warn">費用未入力</span>')}</span></span><span class="a">${yen.format(all)}${mine!==all?`<small>自分 ${yen.format(mine)}</small>`:""}</span></button></li>`; }).join("");
     $("tripList").classList.toggle("hidden",!list.length); $("tripEmpty").classList.toggle("hidden",!!list.length);
     if(currentTripId){ if(tripById(currentTripId)) renderTripDetail(); else showTripList(); } }
   $("tripList").addEventListener("click",ev=>{ const b=ev.target.closest(".row"); if(b){ currentTripId=b.dataset.id; $("tripListPane").classList.add("hidden"); $("tripDetailPane").classList.remove("hidden"); renderTripDetail(); window.scrollTo(0,0); } });
@@ -457,22 +615,36 @@ ol.steps li{margin:3px 0}
   $("tripItems").addEventListener("click",ev=>{ const b=ev.target.closest(".row"); if(b) openEntry({id:b.dataset.id}); });
 
   // 収入
-  function incYears(){ const s=new Set(live(incomes).map(i=>(i.date||"").slice(0,4)).filter(Boolean)); s.add(today().slice(0,4)); return [...s].sort().reverse(); }
-  function renderIncome(){ const sel=$("fIncYear"), cur=sel.value, ys=incYears(); sel.innerHTML=ys.map(y=>`<option>${y}</option>`).join(""); sel.value=ys.includes(cur)?cur:ys[0];
-    const list=live(incomes).filter(i=>(i.date||"").startsWith(sel.value)).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
-    $("incList").innerHTML=list.map(i=>{ const st=i.status==="入金済"?"ok":(i.status==="請求済"?"warn":""); const chips=[`<span class="chip ${st}">${esc(i.status)}</span>`]; if(i.no) chips.push(`<span class="chip">${esc(i.no)}</span>`); if(i.jpy==null||i.jpy==="") chips.push('<span class="chip warn">計上額（円）が未入力</span>');
-      return `<li><button class="row" data-id="${esc(i.id)}"><span class="d">${esc((i.date||"").slice(5).replace("-","/"))}</span><span class="t"><b>${esc(i.client||"（取引先未入力）")}</b><small>${esc(i.project||"")}</small><span class="chips">${chips.join("")}</span></span><span class="a">${i.jpy!=null&&i.jpy!==""?yen.format(Number(i.jpy)):"—"}${i.currency!=="JPY"&&i.fx?`<small>${sym(i.currency)}${num2.format(Number(i.fx))}</small>`:""}</span></button></li>`; }).join("");
+  const isBilled=i=>i.status!=="未請求";
+  function incYears(){ const s=new Set(live(incomes).filter(isBilled).map(i=>(i.date||"").slice(0,4)).filter(Boolean)); s.add(today().slice(0,4)); return [...s].sort().reverse(); }
+  function incRow(i,mode){ const td=today(), st=i.status||"請求済"; const chips=[`<span class="chip ${st==="入金済"?"ok":(st==="請求済"?"due":"warn")}">${esc(st)}</span>`];
+    if(st==="請求済"&&i.dueDate) chips.push(i.dueDate<td?'<span class="chip mine">予定日を過ぎています</span>':`<span class="chip">入金予定 ${esc(i.dueDate.slice(5).replace("-","/"))}</span>`);
+    if(st==="入金済"&&i.paidDate) chips.push(`<span class="chip">入金 ${esc(i.paidDate.slice(5).replace("-","/"))}</span>`);
+    if(i.no) chips.push(`<span class="chip">${esc(i.no)}</span>`); if(isBilled(i)&&(i.jpy==null||i.jpy==="")) chips.push('<span class="chip warn">計上額（円）が未入力</span>');
+    if(Array.isArray(i.attachments)&&i.attachments.length) chips.push(`<span class="chip">書類${i.attachments.length}件</span>`);
+    const d=mode==="open"?(i.dueDate||i.date||""):(i.date||"");
+    return `<li><button class="row" data-id="${esc(i.id)}"><span class="d">${d?esc(d.slice(5).replace("-","/")):"—"}</span><span class="t"><b>${esc(i.client||"（取引先未入力）")}</b><small>${esc(i.project||"")}</small><span class="chips">${chips.join("")}</span></span><span class="a">${i.jpy!=null&&i.jpy!==""?yen.format(Number(i.jpy)):"—"}${i.currency!=="JPY"&&i.fx?`<small>${sym(i.currency)}${num2.format(Number(i.fx))}</small>`:""}</span></button></li>`; }
+  function renderIncome(){ const open=live(incomes).filter(i=>i.status==="請求済").sort((a,b)=>(a.dueDate||"9999").localeCompare(b.dueDate||"9999"));
+    const plans=live(incomes).filter(i=>i.status==="未請求").sort((a,b)=>(a.dueDate||a.date||"9999").localeCompare(b.dueDate||b.date||"9999"));
+    $("incOpenList").innerHTML=open.map(i=>incRow(i,"open")).join(""); $("incOpenList").classList.toggle("hidden",!open.length); $("incOpenEmpty").classList.toggle("hidden",!!open.length);
+    $("incPlanList").innerHTML=plans.map(i=>incRow(i,"open")).join(""); $("incPlanWrap").classList.toggle("hidden",!plans.length);
+    const sel=$("fIncYear"), cur=sel.value, ys=incYears(); sel.innerHTML=ys.map(y=>`<option>${y}</option>`).join(""); sel.value=ys.includes(cur)?cur:ys[0];
+    const list=live(incomes).filter(i=>isBilled(i)&&(i.date||"").startsWith(sel.value)).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+    $("incList").innerHTML=list.map(i=>incRow(i,"all")).join("");
     $("incList").classList.toggle("hidden",!list.length); $("incEmpty").classList.toggle("hidden",!!list.length);
     $("incCount").textContent=list.length?`${list.length}件・${yen.format(list.reduce((s,i)=>s+(Number(i.jpy)||0),0))}`:""; }
   $("fIncYear").addEventListener("change",renderIncome);
-  $("incList").addEventListener("click",ev=>{ const b=ev.target.closest(".row"); if(b) openIncome(b.dataset.id); });
+  ["incList","incOpenList","incPlanList"].forEach(id=>$(id).addEventListener("click",ev=>{ const b=ev.target.closest(".row"); if(b) openIncome(b.dataset.id); }));
 
   // 集計
-  function years(){ const s=new Set([...live(entries).map(e=>(e.date||"").slice(0,4)),...live(incomes).map(i=>(i.date||"").slice(0,4))].filter(Boolean)); s.add(today().slice(0,4)); return [...s].sort().reverse(); }
+  function years(){ const s=new Set([...live(entries).filter(isActual).map(e=>(e.date||"").slice(0,4)),...live(incomes).filter(isBilled).map(i=>(i.date||"").slice(0,4))].filter(Boolean)); s.add(today().slice(0,4)); return [...s].sort().reverse(); }
   function renderSummary(){ const sel=$("fYear"), cur=sel.value, ys=years(); sel.innerHTML=ys.map(y=>`<option>${y}</option>`).join(""); sel.value=ys.includes(cur)?cur:ys[0]; const y=sel.value;
-    const inc=live(incomes).filter(i=>(i.date||"").startsWith(y)); const sales=inc.reduce((s,i)=>s+(Number(i.jpy)||0),0); const unpaid=inc.filter(i=>i.status!=="入金済").reduce((s,i)=>s+(Number(i.jpy)||0),0);
+    const inc=live(incomes).filter(i=>isBilled(i)&&(i.date||"").startsWith(y)); const sales=inc.reduce((s,i)=>s+(Number(i.jpy)||0),0); const unpaid=inc.filter(i=>i.status!=="入金済").reduce((s,i)=>s+(Number(i.jpy)||0),0);
     const fxDiff=inc.filter(i=>i.status==="入金済"&&i.paid!=null&&i.paid!==""&&i.jpy!=null&&i.jpy!=="").reduce((s,i)=>s+(Number(i.paid)-Number(i.jpy)),0);
-    const mine=live(entries).filter(e=>(e.date||"").startsWith(y)&&e.payer==="自分"); const exp=mine.reduce((s,e)=>s+(jpyOf(e)||0),0);
+    const mine=live(entries).filter(e=>isActual(e)&&(e.date||"").startsWith(y)&&e.payer==="自分"); const exp=mine.reduce((s,e)=>s+(jpyOf(e)||0),0);
+    const plans=live(entries).filter(e=>e.planned), pends=live(entries).filter(e=>e.pending), sj=a=>yen.format(a.reduce((s,e)=>s+(jpyOf(e)||0),0)); const extra=[];
+    if(pends.length) extra.push(`領収書待ちが${pends.length}件（おおよそ ${sj(pends)}）`); if(plans.length) extra.push(`購入予定が${plans.length}件（見込み ${sj(plans)}）`);
+    $("sumPlan").classList.toggle("hidden",!extra.length); $("sumPlan").textContent=extra.length?`このほかに${extra.join("、")}あります。経費に切り替えるまで集計には入りません。`:"";
     $("tSales").textContent=yen.format(sales); $("tExp").textContent=yen.format(exp); $("tProfit").textContent=yen.format(sales-exp+fxDiff); $("tUnpaid").textContent=yen.format(unpaid);
     const byCat={}; mine.forEach(e=>{ const c=e.category||"雑費"; byCat[c]=(byCat[c]||0)+(jpyOf(e)||0); });
     const rows=CATS.filter(c=>byCat[c]).map(c=>`<tr><td>${c}</td><td class="n">${yen.format(byCat[c])}</td></tr>`).join("");
@@ -480,75 +652,163 @@ ol.steps li{margin:3px 0}
     const bm={}; inc.forEach(i=>{ const m=(i.date||"").slice(5,7); bm[m]=bm[m]||{s:0,e:0}; bm[m].s+=Number(i.jpy)||0; }); mine.forEach(e=>{ const m=(e.date||"").slice(5,7); bm[m]=bm[m]||{s:0,e:0}; bm[m].e+=jpyOf(e)||0; });
     const mr=Object.keys(bm).sort().map(m=>`<tr><td>${Number(m)}月</td><td class="n">${yen.format(bm[m].s)}</td><td class="n">${yen.format(bm[m].e)}</td></tr>`).join("");
     $("monthTable").innerHTML=mr?`<thead><tr><th>月</th><th class="n">売上</th><th class="n">経費</th></tr></thead><tbody>${mr}</tbody>`:'<tbody><tr><td class="note">まだありません。</td></tr></tbody>';
-    const checks=[]; const missJ=live(entries).filter(e=>(e.date||"").startsWith(y)&&e.currency!=="JPY"&&jpyOf(e)===null).length; if(missJ) checks.push(`円の金額が未入力の外貨の経費が${missJ}件あります（集計に入っていません）。`);
+    const checks=[]; const missJ=live(entries).filter(e=>isActual(e)&&(e.date||"").startsWith(y)&&e.currency!=="JPY"&&jpyOf(e)===null).length;
+    const pre=mine.filter(preStart).length; if(pre) checks.push(`開業日より前に買ったものが${pre}件あります。経費にするか資産にするか、扱いを確認してください。`);
+    const big=mine.filter(e=>!e.tripId&&(jpyOf(e)||0)>=100000).length; if(big) checks.push(`10万円以上の経費が${big}件あります。機器などは減価償却になる場合があります。`); if(missJ) checks.push(`円の金額が未入力の外貨の経費が${missJ}件あります（集計に入っていません）。`);
     const missI=inc.filter(i=>i.jpy==null||i.jpy==="").length; if(missI) checks.push(`計上額（円）が未入力の収入が${missI}件あります（集計に入っていません）。`);
     if(fxDiff) checks.push(`入金額と計上額の差（為替差損益）：${yen.format(fxDiff)}。差引に含めています。`);
     $("checkCard").innerHTML=`<h3>確認事項</h3>${checks.length?checks.map(c=>`<p class="note" style="margin:4px 0">${esc(c)}</p>`).join(""):'<p class="note" style="margin:0">未入力の項目はありません。</p>'}`; }
   $("fYear").addEventListener("change",renderSummary);
   const q=v=>{ const s=String(v??""); return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; };
   function expCsv(y){ const head=["日付","区分","出張","支払先","内容","費用の種類","勘定科目","金額","通貨","円の金額","支払い方法","費用の負担","案件","写真","メモ"];
-    const rows=live(entries).filter(e=>(e.date||"").startsWith(y)).sort((a,b)=>(a.date||"").localeCompare(b.date||"")).map(e=>{ const t=e.tripId?tripById(e.tripId):null; const j=jpyOf(e); return [e.date,e.tripId?"出張":"経費",t?t.name:"",e.payee,e.description,e.tripId?e.itemType:"",e.category,e.amount,e.currency,j??"",e.payMethod,e.payer,e.project,e.photoId?"あり":"",e.note].map(q).join(","); });
+    const rows=live(entries).filter(e=>isActual(e)&&(e.date||"").startsWith(y)).sort((a,b)=>(a.date||"").localeCompare(b.date||"")).map(e=>{ const t=e.tripId?tripById(e.tripId):null; const j=jpyOf(e); return [e.date,e.tripId?"出張":"経費",t?t.name:"",e.payee,e.description,e.tripId?e.itemType:"",e.category,e.amount,e.currency,j??"",e.payMethod,e.payer,e.project,e.photoId?(e.photoType==="pdf"?"PDF":"写真"):"",e.note].map(q).join(","); });
     return "﻿"+[head.join(","),...rows].join("\r\n"); }
-  function incCsv(y){ const head=["計上日","請求番号","取引先","案件・内容","通貨","外貨額","計上額（円）","状態","入金日","入金額（円）","差額","メモ"];
-    const rows=live(incomes).filter(i=>(i.date||"").startsWith(y)).sort((a,b)=>(a.date||"").localeCompare(b.date||"")).map(i=>{ const d=(i.paid!=null&&i.paid!==""&&i.jpy!=null&&i.jpy!=="")?Number(i.paid)-Number(i.jpy):""; return [i.date,i.no,i.client,i.project,i.currency,i.fx??"",i.jpy??"",i.status,i.paidDate,i.paid??"",d,i.note].map(q).join(","); });
+  function incCsv(y){ const head=["計上日","請求番号","取引先","案件・内容","通貨","外貨額","計上額（円）","状態","入金予定日","入金日","入金額（円）","差額","添付書類","メモ"];
+    const rows=live(incomes).filter(i=>isBilled(i)&&(i.date||"").startsWith(y)).sort((a,b)=>(a.date||"").localeCompare(b.date||"")).map(i=>{ const d=(i.paid!=null&&i.paid!==""&&i.jpy!=null&&i.jpy!=="")?Number(i.paid)-Number(i.jpy):""; return [i.date,i.no,i.client,i.project,i.currency,i.fx??"",i.jpy??"",i.status,i.dueDate||"",i.paidDate,i.paid??"",d,(i.attachments||[]).map(a=>a.name).join(" / "),i.note].map(q).join(","); });
     return "﻿"+[head.join(","),...rows].join("\r\n"); }
   $("btnCsv").addEventListener("click",()=>{ const y=$("fYear").value; download(`経費_${y}.csv`,expCsv(y),"text/csv"); });
   $("btnCopyCsv").addEventListener("click",async()=>{ try{ await navigator.clipboard.writeText(expCsv($("fYear").value).slice(1)); toast("CSVをコピーしました"); }catch(e){ toast("コピーできませんでした"); } });
   $("btnIncomeCsv").addEventListener("click",()=>{ const y=$("fIncYear").value; download(`収入_${y}.csv`,incCsv(y),"text/csv"); });
+  $("btnZip").addEventListener("click",async()=>{ const st=$("zipStatus"), btn=$("btnZip"), y=$("fYear").value; st.classList.remove("err");
+    const recs=live(entries).filter(e=>e.photoId&&isActual(e)&&(e.date||"").startsWith(y)).sort((a,b)=>(a.date||"").localeCompare(b.date||""));
+    const docs=[]; live(incomes).filter(i=>(i.date||i.dueDate||"").startsWith(y)).forEach(i=>(i.attachments||[]).forEach(a=>docs.push({i,a})));
+    if(!recs.length&&!docs.length){ st.textContent=`${y}年の領収書・書類はまだありません。`; return; }
+    btn.disabled=true; const files=[], used=new Set(), enc=new TextEncoder(); let miss=0;
+    const index=[["ファイル","区分","日付","支払先・取引先","内容","金額","円の金額","費用の負担","出張","勘定科目・請求番号"].join(",")];
+    const addName=(dir,base,ext,alt)=>{ let n=dir+base+"."+ext; if(used.has(n)) n=dir+base+"_"+alt+"."+ext; used.add(n); return n; };
+    try{ let n=0; const total=recs.length+docs.length;
+      for(const e of recs){ st.textContent=`取り出しています…（${++n}/${total}）`; const p=await getOne("photos",e.photoId); if(!p||!p.blob){ miss++; continue; }
+        const j=jpyOf(e); const amt=j!==null?String(Math.round(j)):(e.currency||"")+String(e.amount??"").replace(/[^\d.]/g,""); const t=e.tripId?tripById(e.tripId):null;
+        const base=[(e.date||"").replace(/-/g,"")||"日付なし",fnSafe(e.payee||e.description||"領収書"),amt].filter(Boolean).join("_");
+        const name=addName(`証憑/${(e.date||y).slice(0,4)}/${fnSafe(e.category||"雑費")}/`,base,e.photoType==="pdf"?"pdf":extOf("",p.blob.type),e.id);
+        files.push({name,data:new Uint8Array(await p.blob.arrayBuffer())}); index.push([name,stageName(e),e.date,e.payee,e.description,fmtAmt(e),j??"",e.payer,t?t.name:"",e.category].map(q).join(",")); }
+      for(const {i,a} of docs){ st.textContent=`取り出しています…（${++n}/${total}）`; const p=await getOne("photos",a.id); if(!p||!p.blob){ miss++; continue; }
+        const d=i.date||i.dueDate||""; const base=[d.replace(/-/g,"")||"日付なし",fnSafe(String(a.name||"書類").replace(/\.[A-Za-z0-9]{2,5}$/,""))].join("_");
+        const name=addName(`収入の書類/${(d||y).slice(0,4)}/`,base,extOf(a.name,p.blob.type),fnSafe(i.no)||a.id);
+        files.push({name,data:new Uint8Array(await p.blob.arrayBuffer())}); index.push([name,"収入・"+(i.status||""),i.date,i.client,i.project,i.jpy!=null&&i.jpy!==""?yen.format(Number(i.jpy)):"",i.jpy??"","","",i.no].map(q).join(",")); }
+      files.push({name:`一覧_${y}.csv`,data:enc.encode("\ufeff"+index.join("\r\n"))});
+      st.textContent="ZIPファイルを作っています…"; download(`領収書・書類_${y}_${today().replace(/-/g,"")}.zip`,makeZip(files),"application/zip");
+      st.textContent=`${files.length-1}件をZIPで保存しました。${miss?`${miss}件はこの端末に元のファイルがないため入っていません。`:""}`; if(miss) st.classList.add("err"); }
+    catch(err){ st.textContent="ZIPファイルを作れませんでした。端末の空き容量を確認して、もう一度お試しください。"; st.classList.add("err"); }
+    finally{ btn.disabled=false; } });
 
   // ---------- 経費の入力 ----------
-  let editingEntryId=null, pendingPhoto=null, removePhoto=false, photoJob=0;
+  let editingEntryId=null, pendingPhoto=null, removePhoto=false, photoJob=0, dupAckEntry=null, curReceipt=null;
   CATS.forEach(c=>{ const o=document.createElement("option"); o.textContent=c; $("eCat").append(o); });
   function fillLists(){ const ps=new Set([...live(entries).map(e=>e.project),...live(trips).map(t=>t.project),...live(incomes).map(i=>i.project)].filter(Boolean)); $("projectList").innerHTML=[...ps].map(p=>`<option value="${esc(p)}"></option>`).join("");
     const cs=new Set(live(incomes).map(i=>i.client).filter(Boolean)); $("clientList").innerHTML=[...cs].map(p=>`<option value="${esc(p)}"></option>`).join(""); }
   function fillTripSelect(sel){ $("eTrip").innerHTML='<option value="">（出張ではない経費）</option>'+live(trips).sort((a,b)=>(b.start||"").localeCompare(a.start||"")).map(t=>`<option value="${esc(t.id)}">${esc(t.name)} ${esc(t.start||"")}</option>`).join(""); $("eTrip").value=sel||""; }
-  function syncForm(){ const inTrip=!!$("eTrip").value; $("itemTypeWrap").classList.toggle("hidden",!inTrip); $("nightsWrap").classList.toggle("hidden",!(inTrip&&$("eItemType").value==="宿泊")); $("jpyWrap").classList.toggle("hidden",$("eCur").value==="JPY"); $("entryTitle").textContent=editingEntryId?"費用を直す":(inTrip?"出張の費用を追加":"経費を追加");
-    const t=inTrip?tripById($("eTrip").value):null; const e=formEntry(); let w=capWarn(e,t); if((e.category==="会議費"||e.category==="接待交際費")&&!e.note) w=(w?w+"。":"")+"会議・接待は、相手の氏名・所属・目的をメモに残してください"; $("entryWarn").textContent=w; }
+  const stageOf=()=>$("eTrip").value?"record":$("eStage").value;
+  function syncForm(){ const inTrip=!!$("eTrip").value, st=stageOf();
+    $("stageWrap").classList.toggle("hidden",inTrip); $("tripPickWrap").classList.toggle("hidden",st!=="record");
+    $("itemTypeWrap").classList.toggle("hidden",!inTrip); $("nightsWrap").classList.toggle("hidden",!(inTrip&&$("eItemType").value==="宿泊")); $("jpyWrap").classList.toggle("hidden",$("eCur").value==="JPY");
+    const T={planned:["購入予定を追加","購入予定を直す"],pending:["領収書待ちに追加","領収書待ちの品を直す"]};
+    $("entryTitle").textContent=T[st]?T[st][editingEntryId?1:0]:(editingEntryId?"費用を直す":(inTrip?"出張の費用を追加":"経費を追加"));
+    const L={planned:["検討日・購入予定日","購入先の候補","予定金額"],pending:["購入日（おおよそで可）","購入先","金額（おおよそで可）"],record:["日付","支払先","金額"]}[st];
+    document.querySelector('label[for="eDate"]').textContent=L[0]; document.querySelector('label[for="ePayee"]').textContent=L[1]; document.querySelector('label[for="eAmount"]').textContent=L[2];
+    const t=inTrip?tripById($("eTrip").value):null; const e=formEntry(); let w=capWarn(e,t);
+    if((e.category==="会議費"||e.category==="接待交際費")&&!e.note) w=(w?w+"。":"")+"会議・接待は、相手の氏名・所属・目的をメモに残してください";
+    const j=jpyOf(e); if(!inTrip&&j!==null&&j>=100000) w=(w?w+"。":"")+"10万円以上の機器などは、その年の経費ではなく減価償却になる場合があります";
+    if(preStart(e)) w=(w?w+"。":"")+"開業日より前の購入です。経費にするか資産にするか、扱いを確認してください";
+    $("entryWarn").textContent=w; }
+  // 経費の日付が出張の期間に入っていたら、出張の費用にする案内を出す
+  function updateTripHint(){ const box=$("tripHint"); if($("eTrip").value||editingEntryId||stageOf()!=="record"){ box.classList.add("hidden"); return; }
+    const d=$("eDate").value; const t=live(trips).filter(t=>t.start&&t.end&&d>=t.start&&d<=t.end).sort((a,b)=>(b.start||"").localeCompare(a.start||""))[0];
+    if(!t){ box.classList.add("hidden"); return; }
+    $("btnUseTrip").textContent=`この日は出張「${t.name}」の期間です。この出張の費用にする →`; $("btnUseTrip").dataset.id=t.id; box.classList.remove("hidden"); }
+  $("eDate").addEventListener("input",()=>{ updateTripHint(); syncForm(); });
+  $("btnUseTrip").addEventListener("click",()=>{ $("eTrip").value=$("btnUseTrip").dataset.id; $("eTrip").dispatchEvent(new Event("input")); });
+  $("eStage").addEventListener("change",()=>{ syncForm(); updateTripHint(); });
   ["eTrip","eItemType","eCur","eAmount","eJpy","eNights","eCat","eNote"].forEach(id=>$(id).addEventListener("input",()=>{ if(id==="eTrip"&&!editingEntryId){ const t=tripById($("eTrip").value); if(t){ $("ePayer").value=t.payer||"自分"; if(t.project) $("eProject").value=t.project; $("eCat").value=ITEM_CAT[$("eItemType").value]; } }
-    if(id==="eItemType"&&$("eTrip").value) $("eCat").value=ITEM_CAT[$("eItemType").value]; syncForm(); }));
-  function formEntry(){ const cur=$("eCur").value, amt=$("eAmount").value===""?null:Number($("eAmount").value), jv=$("eJpy").value, inTrip=!!$("eTrip").value;
-    return {tripId:$("eTrip").value||null,date:$("eDate").value,payee:$("ePayee").value.trim(),description:$("eDesc").value.trim(),itemType:inTrip?$("eItemType").value:null,category:$("eCat").value,nights:inTrip&&$("eItemType").value==="宿泊"?Number($("eNights").value)||1:null,
+    if(id==="eItemType"&&$("eTrip").value) $("eCat").value=ITEM_CAT[$("eItemType").value]; if(id==="eTrip") updateTripHint(); syncForm(); }));
+  function formEntry(){ const cur=$("eCur").value, amt=$("eAmount").value===""?null:Number($("eAmount").value), jv=$("eJpy").value, inTrip=!!$("eTrip").value, st=stageOf();
+    return {planned:st==="planned",pending:st==="pending",tripId:$("eTrip").value||null,date:$("eDate").value,payee:$("ePayee").value.trim(),description:$("eDesc").value.trim(),itemType:inTrip?$("eItemType").value:null,category:$("eCat").value,nights:inTrip&&$("eItemType").value==="宿泊"?Number($("eNights").value)||1:null,
       amount:amt,currency:cur,jpy:cur==="JPY"?amt:(jv===""?null:Number(jv)),payMethod:$("ePay").value,payer:$("ePayer").value,project:$("eProject").value.trim(),note:$("eNote").value.trim()}; }
-  function setThumb(url){ const th=$("thumb"); th.dataset.url=url||""; if(url){ th.style.backgroundImage=`url("${url}")`; th.textContent=""; } else { th.style.backgroundImage=""; th.textContent="写真なし"; } $("btnRemovePhoto").classList.toggle("hidden",!url); }
-  async function openEntry({id=null,tripId=null,shoot=false}={}){
-    editingEntryId=id; pendingPhoto=null; removePhoto=false; photoJob++; $("photoStatus").textContent=""; $("delConfirm").classList.remove("on"); fillLists();
+  function setThumb(url,pdf){ const th=$("thumb"); curReceipt=url?{url,pdf:!!pdf}:null; th.dataset.url=url||"";
+    if(url&&pdf){ th.style.backgroundImage=""; th.innerHTML='<span style="color:var(--accent);font-weight:700">PDF<br>を開く</span>'; }
+    else if(url){ th.style.backgroundImage=`url("${url}")`; th.textContent=""; } else { th.style.backgroundImage=""; th.textContent="写真なし"; }
+    th.title=url?(pdf?"PDFを開く":"写真を拡大"):""; $("btnRemovePhoto").classList.toggle("hidden",!url); }
+  async function openEntry({id=null,tripId=null,shoot=false,stage="record"}={}){
+    editingEntryId=id; pendingPhoto=null; removePhoto=false; photoJob++; dupAckEntry=null; $("entryDup").classList.add("hidden"); $("photoStatus").textContent=""; $("photoStatus").classList.remove("err"); $("delConfirm").classList.remove("on"); fillLists();
     const e=id?live(entries).find(x=>x.id===id):null; fillTripSelect(e?e.tripId:tripId); const t=tripById($("eTrip").value);
-    $("eDate").value=e?e.date:today(); $("ePayee").value=e?e.payee||"":""; $("eDesc").value=e?e.description||"":""; $("eItemType").value=e&&e.itemType?e.itemType:"交通";
+    $("eStage").value=e?(e.planned?"planned":(e.pending?"pending":"record")):stage;
+    $("eDate").value=e?e.date||"":today(); $("ePayee").value=e?e.payee||"":""; $("eDesc").value=e?e.description||"":""; $("eItemType").value=e&&e.itemType?e.itemType:"交通";
     $("eCat").value=e?e.category:(t?"旅費交通費":"消耗品費"); $("eNights").value=e&&e.nights?e.nights:1; $("eAmount").value=e&&e.amount!=null?e.amount:""; $("eCur").value=e?e.currency:"JPY"; $("eJpy").value=e&&e.currency!=="JPY"&&e.jpy!=null?e.jpy:"";
     $("ePay").value=e?e.payMethod||"現金":"現金"; $("ePayer").value=e?e.payer:(t?t.payer||"自分":"自分"); $("eProject").value=e?e.project||"":(t?t.project||"":""); $("eNote").value=e?e.note||"":"";
-    setThumb(e&&e.photoId?await photoUrl(e.photoId):null); $("btnDelete").classList.toggle("hidden",!e); syncForm(); $("ovEntry").classList.add("on");
+    setThumb(e&&e.photoId?await photoUrl(e.photoId):null, !!(e&&e.photoType==="pdf")); $("btnDelete").classList.toggle("hidden",!e);
+    const notYet=!!(e&&(e.planned||e.pending)); $("btnBought").classList.toggle("hidden",!notYet); $("btnBought").textContent=e&&e.planned?"購入した（経費にする）":"領収書を見つけた（経費にする）";
+    syncForm(); updateTripHint(); $("ovEntry").classList.add("on");
     if(shoot) $("fileInput").click(); }
   function closeEntry(){ $("ovEntry").classList.remove("on"); photoJob++; }
   $("btnCancelEntry").addEventListener("click",closeEntry);
   $("btnShotExpense").addEventListener("click",()=>openEntry({shoot:true}));
   $("btnManualExpense").addEventListener("click",()=>openEntry({}));
+  $("btnPending").addEventListener("click",()=>openEntry({stage:"pending"}));
+  $("btnPlan").addEventListener("click",()=>openEntry({stage:"planned"}));
   $("btnShotInTrip").addEventListener("click",()=>openEntry({tripId:currentTripId,shoot:true}));
   $("btnManualInTrip").addEventListener("click",()=>openEntry({tripId:currentTripId}));
   $("btnShotTrip").addEventListener("click",()=>{ const t=live(trips).sort((a,b)=>(b.start||"").localeCompare(a.start||""))[0]; if(!t){ toast("先に出張を登録してください"); return; } openEntry({tripId:t.id,shoot:true}); });
+  $("btnBought").addEventListener("click",()=>{ const wasPlanned=$("eStage").value==="planned"; $("eStage").value="record"; if(wasPlanned||!$("eDate").value) $("eDate").value=today(); $("btnBought").classList.add("hidden"); syncForm(); updateTripHint();
+    $("photoStatus").classList.remove("err"); $("photoStatus").textContent=wasPlanned?"購入日・支払先・実際の金額を確認し、領収書を添付して保存してください。":"領収書を添付し、日付と金額を領収書どおりに直して保存してください。"; $("fileInput").click(); });
   $("btnPickPhoto").addEventListener("click",()=>$("fileInput").click());
   $("btnRemovePhoto").addEventListener("click",()=>{ pendingPhoto=null; removePhoto=true; setThumb(null); });
-  $("thumb").addEventListener("click",()=>{ const u=$("thumb").dataset.url; if(u){ $("viewerImg").src=u; $("viewer").classList.add("on"); } });
+  $("thumb").addEventListener("click",()=>{ if(!curReceipt) return; if(curReceipt.pdf){ window.open(curReceipt.url,"_blank","noopener"); return; } $("viewerImg").src=curReceipt.url; $("viewer").classList.add("on"); });
   $("viewer").addEventListener("click",()=>$("viewer").classList.remove("on"));
   async function shrink(file){ try{ const bmp=await createImageBitmap(file); const s=Math.min(1,1600/Math.max(bmp.width,bmp.height)); const c=document.createElement("canvas"); c.width=Math.round(bmp.width*s); c.height=Math.round(bmp.height*s); c.getContext("2d").drawImage(bmp,0,0,c.width,c.height); return await new Promise(r=>c.toBlob(b=>r(b||file),"image/jpeg",0.82)); }catch(e){ return file; } }
-  $("fileInput").addEventListener("change",async ev=>{ const f=ev.target.files&&ev.target.files[0]; ev.target.value=""; if(!f) return; const job=++photoJob; $("photoStatus").textContent="写真を準備しています…";
-    const blob=await shrink(f); if(job!==photoJob) return; pendingPhoto=blob; removePhoto=false; setThumb(URL.createObjectURL(blob)); $("photoStatus").textContent="写真を添付しました。日付・支払先・金額を入れて保存してください。"; $("eAmount").focus(); });
+  $("fileInput").addEventListener("change",async ev=>{ const f=ev.target.files&&ev.target.files[0]; ev.target.value=""; if(!f) return; const job=++photoJob; const st=$("photoStatus"); st.classList.remove("err");
+    if(isPdfFile(f)){ if(f.size>20*1024*1024){ st.textContent="PDFが大きすぎます（20MBまで）。"; st.classList.add("err"); return; }
+      pendingPhoto={blob:f,pdf:true}; removePhoto=false; setThumb(URL.createObjectURL(f),true); st.textContent="PDFを添付しました。日付・支払先・金額を入れて保存してください。"; $("eAmount").focus(); return; }
+    st.textContent="写真を準備しています…";
+    const blob=await shrink(f); if(job!==photoJob) return; pendingPhoto={blob,pdf:false}; removePhoto=false; setThumb(URL.createObjectURL(blob)); st.textContent="写真を添付しました。日付・支払先・金額を入れて保存してください。"; $("eAmount").focus(); });
+  $("entryDup").addEventListener("click",ev=>{ const b=ev.target.closest("[data-merge]"); if(!b) return; const x=live(entries).find(y=>y.id===b.dataset.merge); if(!x) return;
+    editingEntryId=x.id; $("eStage").value="record"; dupAckEntry="__skip__"; $("entryDup").classList.add("hidden"); $("entryForm").requestSubmit(); });
   $("entryForm").addEventListener("submit",async ev=>{ ev.preventDefault(); const e=formEntry();
-    if(!e.date){ toast("日付を入れてください"); $("eDate").focus(); return; }
-    if(e.amount===null||isNaN(e.amount)){ toast("金額を入れてください"); $("eAmount").focus(); return; }
-    const prev=editingEntryId?live(entries).find(x=>x.id===editingEntryId):null; let photoId=prev?prev.photoId||null:null;
+    if(e.pending||e.planned){ if(!e.description&&!e.payee){ toast("品名か購入先を入れてください"); $("eDesc").focus(); return; } if(e.amount!==null&&isNaN(e.amount)){ e.amount=null; e.jpy=null; } }
+    else { if(!e.date){ toast("日付を入れてください"); $("eDate").focus(); return; }
+      if(e.amount===null||isNaN(e.amount)){ toast("金額を入れてください"); $("eAmount").focus(); return; } }
+    const sig=JSON.stringify([e.date,e.description,e.payee,e.amount,e.planned,e.pending,editingEntryId]);
+    if(dupAckEntry!=="__skip__"&&dupAckEntry!==sig){ const dups=live(entries).filter(x=>x.id!==editingEntryId&&entryLike(e,x)).slice(0,5);
+      if(dups.length){ dupAckEntry=sig; const canMerge=!editingEntryId&&!e.planned&&!e.pending, anyOpen=dups.some(x=>x.pending||x.planned);
+        $("entryDup").innerHTML=`<b>似た登録があります（名前が違っても、日付や金額が近いものを表示しています）</b><ul>${dups.map(x=>`<li>${esc(entryLabel(x))}${canMerge&&(x.pending||x.planned)?` <button type="button" data-merge="${esc(x.id)}">これとして保存</button>`:""}</li>`).join("")}</ul>同じものなら「閉じる」でやめるか、登録済みのほうを開いて直してください。${canMerge&&anyOpen?"領収書待ち・購入予定の品なら「これとして保存」で、その品を経費に切り替えます。":""}別のものなら、もう一度「保存」を押してください。`;
+        $("entryDup").classList.remove("hidden"); $("entryDup").scrollIntoView({block:"nearest"}); return; } }
+    const prev=editingEntryId?live(entries).find(x=>x.id===editingEntryId):null; let photoId=prev?prev.photoId||null:null, photoType=prev?prev.photoType||(photoId?"image":null):null;
     try{
-      if(removePhoto&&photoId){ if(!memOnly) await del("photos",photoId); photoCache.delete(photoId); photoId=null; }
-      if(pendingPhoto){ if(photoId&&!memOnly) await del("photos",photoId); photoId=uid(); if(!memOnly) await put("photos",{id:photoId,blob:pendingPhoto,type:pendingPhoto.type||"image/jpeg"}); photoCache.set(photoId,URL.createObjectURL(pendingPhoto)); }
-      await saveRec("entries",entries,{id:prev?prev.id:uid(),...e,photoId,createdAt:prev?prev.createdAt:nowIso()});
+      if(removePhoto&&photoId){ if(!memOnly) await del("photos",photoId); photoCache.delete(photoId); photoId=null; photoType=null; }
+      if(pendingPhoto){ if(photoId&&!memOnly) await del("photos",photoId); photoId=uid(); photoType=pendingPhoto.pdf?"pdf":"image"; const b=pendingPhoto.blob; if(!memOnly) await put("photos",{id:photoId,blob:b,type:b.type||(pendingPhoto.pdf?"application/pdf":"image/jpeg")}); photoCache.set(photoId,URL.createObjectURL(b)); }
+      await saveRec("entries",entries,{id:prev?prev.id:uid(),...e,photoId,photoType,createdAt:prev?prev.createdAt:nowIso()});
       toast("保存しました"); closeEntry(); renderAll();
     }catch(err){ toast("保存できませんでした。端末の空き容量を確認してください"); } });
   $("btnDelete").addEventListener("click",()=>$("delConfirm").classList.add("on"));
   $("btnDelNo").addEventListener("click",()=>$("delConfirm").classList.remove("on"));
   $("btnDelYes").addEventListener("click",async()=>{ const e=live(entries).find(x=>x.id===editingEntryId); if(!e) return; if(e.photoId&&!memOnly) await del("photos",e.photoId); await softDelete("entries",entries,e.id); toast("削除しました"); closeEntry(); renderAll(); });
 
+  // ---------- まとめ書き出し（確認してから追加） ----------
+  const previews={};
+  function showPreview(key,bodies,findDups,label){ previews[key]=bodies; const nd=[];
+    $(key+"PrevList").innerHTML=bodies.map((b,i)=>{ const d=findDups(b,i); if(d.length) nd.push(i); return `<li class="${d.length?"dup":""}"><input type="checkbox" data-i="${i}" ${d.length?"":"checked"}><span>${esc(label(b))}${d.length?`<small>重複かもしれません：${d.slice(0,3).map(esc).join(" ／ ")}</small>`:""}</span></li>`; }).join("");
+    $(key+"Prev").classList.remove("hidden");
+    $(key+"Status").textContent=nd.length?`${bodies.length}件のうち${nd.length}件は登録済みのものと似ているため、チェックを外しています。別のものなら、チェックを入れてください。`:`${bodies.length}件を読み取りました。確認して追加してください。日付と金額が違っていたら、追加したあとで開いて直せます。`; }
+  async function commitPreview(key,store,arr,textId,boxId,word){ const st=$(key+"Status"); const sel=[...$(key+"PrevList").querySelectorAll("input:checked")].map(x=>previews[key][+x.dataset.i]); let n=0;
+    try{ for(const b of sel){ await saveRec(store,arr,{id:uid(),...b,createdAt:nowIso()}); n++; }
+      $(textId).value=""; $(key+"Prev").classList.add("hidden"); st.classList.remove("err"); st.textContent=`${n}件を${word}。内容は、あとで開いて直せます。`; if(n) $(boxId).open=false; renderAll();
+    }catch(err){ st.classList.add("err"); st.textContent=`${n}件まで保存したところで保存できなくなりました。端末の空き容量を確認してください。`; renderAll(); } }
+  $("btnBulk").addEventListener("click",()=>{ const lines=$("bulkText").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean); const st=$("bulkStatus"); st.classList.remove("err");
+    if(!lines.length){ st.textContent="1行に1品ずつ書いてください"; return; }
+    const bodies=lines.map(l=>{ const p=parseItemLine(l); return {planned:false,pending:true,tripId:null,date:p.date,payee:"",description:p.description.slice(0,200),itemType:null,category:"消耗品費",nights:null,amount:p.amount,currency:"JPY",jpy:p.amount,payMethod:"",payer:"自分",project:"",note:"",photoId:null,photoType:null}; });
+    showPreview("bulk",bodies,(b,i)=>[...live(entries).filter(x=>entryLike(b,x)).map(entryLabel),...bodies.slice(0,i).filter(x=>entryLike(b,x)).map(x=>"この書き出しの中の "+entryLabel(x))],entryLabel); });
+  $("btnBulkGo").addEventListener("click",()=>commitPreview("bulk","entries",entries,"bulkText","bulkBox","領収書待ちリストに追加しました"));
+  $("btnBulkCancel").addEventListener("click",()=>{ $("bulkPrev").classList.add("hidden"); $("bulkStatus").textContent=""; });
+  $("btnTripBulk").addEventListener("click",()=>{ const lines=$("tripBulkText").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean); const st=$("tripBulkStatus"); st.classList.remove("err");
+    if(!lines.length){ st.textContent="1行に1件ずつ書いてください"; return; }
+    const td=today(); const bodies=lines.map(l=>{ const p=parseTripLine(l); const end=p.end||p.start; return {name:p.name,purpose:"",destination:"",region:"国内",start:p.start,end,project:"",payer:p.payer,status:(end&&end>=td)?"計画":"実施済",budget:null,hours:null,note:""}; });
+    showPreview("tripBulk",bodies,(b,i)=>[...live(trips).filter(x=>tripLike(b,x)).map(tripLabel),...bodies.slice(0,i).filter(x=>tripLike(b,x)).map(x=>"この書き出しの中の "+tripLabel(x))],tripLabel); });
+  $("btnTripBulkGo").addEventListener("click",()=>commitPreview("tripBulk","trips",trips,"tripBulkText","tripBulkBox","出張として登録しました"));
+  $("btnTripBulkCancel").addEventListener("click",()=>{ $("tripBulkPrev").classList.add("hidden"); $("tripBulkStatus").textContent=""; });
+
   // ---------- 出張の入力 ----------
-  let editingTripId=null;
-  function openTrip(id){ editingTripId=id||null; fillLists(); $("tripDelConfirm").classList.remove("on"); const t=id?tripById(id):null;
+  let editingTripId=null, dupAckTrip=null;
+  function openTrip(id){ editingTripId=id||null; dupAckTrip=null; $("tripDup").classList.add("hidden"); fillLists(); $("tripDelConfirm").classList.remove("on"); const t=id?tripById(id):null;
+    $("readBox").classList.toggle("hidden",!!t); $("icsPick").classList.add("hidden"); $("readStatus").textContent=""; $("readStatus").classList.remove("err");
     $("tripTitle").textContent=t?"出張の内容を直す":"出張を登録"; $("tName").value=t?t.name:""; $("tPurpose").value=t?t.purpose||"":""; $("tDest").value=t?t.destination||"":""; $("tRegion").value=t?t.region:"国内";
     $("tStart").value=t?t.start||"":today(); $("tEnd").value=t?t.end||"":today(); $("tProject").value=t?t.project||"":""; $("tPayer").value=t?t.payer:"自分"; $("tStatus").value=t?t.status:"計画";
     $("tBudget").value=t&&t.budget!=null?t.budget:""; $("tHours").value=t&&t.hours!=null?t.hours:""; $("tNote").value=t?t.note||"":""; $("btnTripDelete").classList.toggle("hidden",!t); $("ovTrip").classList.add("on"); }
@@ -557,10 +817,46 @@ ol.steps li{margin:3px 0}
   $("btnCancelTrip").addEventListener("click",()=>$("ovTrip").classList.remove("on"));
   $("tripForm").addEventListener("submit",async ev=>{ ev.preventDefault(); const name=$("tName").value.trim(); if(!name){ toast("出張名を入れてください"); $("tName").focus(); return; }
     if($("tStart").value&&$("tEnd").value&&$("tEnd").value<$("tStart").value){ toast("帰着日が出発日より前になっています"); return; }
+    const tsig=JSON.stringify([name,$("tDest").value,$("tStart").value,$("tEnd").value,editingTripId]);
+    if(dupAckTrip!==tsig){ const cand={name,destination:$("tDest").value.trim(),start:$("tStart").value,end:$("tEnd").value}; const dups=live(trips).filter(x=>x.id!==editingTripId&&tripLike(cand,x)).slice(0,5);
+      if(dups.length){ dupAckTrip=tsig; $("tripDup").innerHTML=`<b>日程が重なる、または似た出張があります</b><ul>${dups.map(x=>`<li>${esc(tripLabel(x))}</li>`).join("")}</ul>同じ出張なら「閉じる」でやめてください。別の出張なら、もう一度「保存」を押してください。`; $("tripDup").classList.remove("hidden"); $("tripDup").scrollIntoView({block:"nearest"}); return; } }
     const prev=editingTripId?tripById(editingTripId):null; const id=prev?prev.id:uid();
     await saveRec("trips",trips,{id,name,purpose:$("tPurpose").value.trim(),destination:$("tDest").value.trim(),region:$("tRegion").value,start:$("tStart").value,end:$("tEnd").value,project:$("tProject").value.trim(),payer:$("tPayer").value,status:$("tStatus").value,
       budget:$("tBudget").value===""?null:Number($("tBudget").value),hours:$("tHours").value===""?null:Number($("tHours").value),note:$("tNote").value.trim(),createdAt:prev?prev.createdAt:nowIso()});
     $("ovTrip").classList.remove("on"); currentTripId=id; $("tripListPane").classList.add("hidden"); $("tripDetailPane").classList.remove("hidden"); toast("保存しました"); renderAll(); });
+  // カレンダーファイル（.ics）の読み込み。この画面の中だけで読む
+  let icsEvents=[];
+  function icsUnescape(s){ return String(s||"").replace(/\\n/gi,"\n").replace(/\\([,;\\])/g,"$1").trim(); }
+  function icsDate(prop){ if(!prop) return null; const v=prop.value.trim(); const allDay=/VALUE=DATE(?!-)/i.test(prop.params)||/^\d{8}$/.test(v);
+    const m=v.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?/); if(!m) return null;
+    if(m[7]){ const d=new Date(Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0))); return {date:d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate()),allDay:false,time:pad2(d.getHours())+":"+pad2(d.getMinutes())}; }
+    return {date:`${m[1]}-${m[2]}-${m[3]}`,allDay,time:m[4]?`${m[4]}:${m[5]}`:""}; }
+  function addDays(d,n){ const x=new Date(d+"T00:00:00"); x.setDate(x.getDate()+n); return x.getFullYear()+"-"+pad2(x.getMonth()+1)+"-"+pad2(x.getDate()); }
+  function parseIcs(text){ const lines=text.replace(/\r\n[ \t]/g,"").replace(/\n[ \t]/g,"").split(/\r?\n/); const out=[]; let ev=null;
+    for(const line of lines){ if(/^BEGIN:VEVENT/i.test(line)){ ev={}; continue; } if(/^END:VEVENT/i.test(line)){ if(ev) out.push(ev); ev=null; continue; }
+      if(!ev) continue; const i=line.indexOf(":"); if(i<0) continue; const [name,...params]=line.slice(0,i).split(";"); ev[name.toUpperCase()]={params:params.join(";"),value:line.slice(i+1)}; }
+    return out.map(e=>{ const s=icsDate(e.DTSTART), en=icsDate(e.DTEND); let end=en?en.date:(s?s.date:null); if(en&&en.allDay&&s&&en.date>s.date) end=addDays(en.date,-1);
+      return {summary:icsUnescape(e.SUMMARY&&e.SUMMARY.value),location:icsUnescape(e.LOCATION&&e.LOCATION.value),description:icsUnescape(e.DESCRIPTION&&e.DESCRIPTION.value),start:s?s.date:null,end,time:s?s.time:""}; })
+      .filter(e=>e.start).sort((a,b)=>(a.start+a.time).localeCompare(b.start+b.time)); }
+  function guessRegion(t){ t=t||""; if(/(Italy|Italia|Germany|Deutschland|France|Paris|Spain|UK|London|USA|United States|New York|Canada|イタリア|ドイツ|フランス|パリ|スペイン|イギリス|ロンドン|アメリカ|米国|ニューヨーク|カナダ|欧州|ヨーロッパ)/i.test(t)) return "海外（欧州・北米）";
+    if(/(China|中国|上海|北京|Korea|韓国|ソウル|Taiwan|台湾|台北|Thailand|タイ|バンコク|Vietnam|ベトナム|Singapore|シンガポール|India|インド|Mexico|メキシコ|Brazil|ブラジル|Australia|オーストラリア|Hawaii|ハワイ)/i.test(t)) return "海外（その他）"; return "国内"; }
+  function fillFromIcs(evs){ const first=evs[0]; const start=evs.map(e=>e.start).sort()[0], end=evs.map(e=>e.end||e.start).sort().slice(-1)[0];
+    const loc=evs.map(e=>e.location).filter(Boolean); const all=evs.map(e=>[e.summary,e.location,e.description].join(" ")).join(" ");
+    if(first.summary) $("tName").value=first.summary; if(loc.length) $("tDest").value=[...new Set(loc)].join("／");
+    $("tStart").value=start; $("tEnd").value=end||start; $("tRegion").value=guessRegion(all);
+    const note=evs.map(e=>`${e.start}${e.time?" "+e.time:""} ${e.summary||""}${e.location?"（"+e.location+"）":""}${e.description?"\n"+e.description:""}`).join("\n");
+    $("tNote").value=($("tNote").value?$("tNote").value+"\n":"")+note.slice(0,2000);
+    $("readStatus").classList.remove("err"); $("readStatus").textContent=`カレンダーの予定${evs.length}件から入力しました。目的・区分・案件・費用の負担を確認して保存してください。`; }
+  $("btnReadIcs").addEventListener("click",()=>$("icsInput").click());
+  $("icsInput").addEventListener("change",async ev=>{ const fs=[...(ev.target.files||[])]; ev.target.value=""; if(!fs.length) return; const st=$("readStatus"); st.classList.remove("err");
+    icsEvents=[]; for(const f of fs){ try{ icsEvents=icsEvents.concat(parseIcs(await f.text())); }catch(e){} }
+    icsEvents.sort((a,b)=>(a.start+a.time).localeCompare(b.start+b.time));
+    if(!icsEvents.length){ st.textContent="このファイルから予定を読み取れませんでした。カレンダーの.icsファイルを選んでください。"; st.classList.add("err"); return; }
+    if(icsEvents.length===1){ $("icsPick").classList.add("hidden"); fillFromIcs(icsEvents); return; }
+    $("icsList").innerHTML=icsEvents.map((e,i)=>`<label class="icsrow"><input type="checkbox" value="${i}"><span>${esc(e.start)}${e.end&&e.end!==e.start?"〜"+esc(e.end):""}${e.time?" "+esc(e.time):""}　${esc(e.summary||"（件名なし）")}${e.location?`<small class="note">　${esc(e.location)}</small>`:""}</span></label>`).join("");
+    if(fs.length>1) $("icsList").querySelectorAll("input").forEach(c=>c.checked=true);
+    $("icsPick").classList.remove("hidden"); st.textContent=fs.length>1?`${fs.length}個のファイルから予定が${icsEvents.length}件ありました。すべて選んであります。不要なものはチェックを外してください。`:`予定が${icsEvents.length}件ありました。`; });
+  $("btnIcsUse").addEventListener("click",()=>{ const idx=[...$("icsList").querySelectorAll("input:checked")].map(c=>+c.value); if(!idx.length){ toast("予定を選んでください"); return; } fillFromIcs(idx.map(i=>icsEvents[i])); $("icsPick").classList.add("hidden"); });
   $("btnTripDelete").addEventListener("click",()=>$("tripDelConfirm").classList.add("on"));
   $("btnTripDelNo").addEventListener("click",()=>$("tripDelConfirm").classList.remove("on"));
   $("btnTripDelYes").addEventListener("click",async()=>{ for(const e of live(entries).filter(x=>x.tripId===editingTripId)){ await saveRec("entries",entries,{...e,tripId:null,itemType:null,nights:null}); }
@@ -573,37 +869,62 @@ ol.steps li{margin:3px 0}
     download(`出張精算書_${(t.start||"").replace(/-/g,"")}_${t.name.replace(/[\\/:*?"<>|\s]+/g,"_")}.html`,html,"text/html"); });
 
   // ---------- 収入の入力 ----------
-  let editingIncId=null;
-  function syncInc(){ $("iFxWrap").classList.toggle("hidden",$("iCur").value==="JPY"); }
-  $("iCur").addEventListener("input",syncInc);
-  $("iStatus").addEventListener("input",()=>{ if($("iStatus").value==="入金済"){ if(!$("iPaidDate").value) $("iPaidDate").value=today(); if($("iPaid").value===""&&$("iCur").value==="JPY") $("iPaid").value=$("iJpy").value; } });
-  function openIncome(id){ editingIncId=id||null; fillLists(); $("incDelConfirm").classList.remove("on"); const i=id?live(incomes).find(x=>x.id===id):null;
-    $("incTitle").textContent=i?"収入を直す":"請求・収入を追加"; $("iDate").value=i?i.date:today(); $("iNo").value=i?i.no||"":""; $("iClient").value=i?i.client||"":""; $("iProject").value=i?i.project||"":"";
-    $("iCur").value=i?i.currency:"JPY"; $("iFx").value=i&&i.fx!=null?i.fx:""; $("iJpy").value=i&&i.jpy!=null?i.jpy:""; $("iStatus").value=i?i.status:"請求済"; $("iPaidDate").value=i?i.paidDate||"":""; $("iPaid").value=i&&i.paid!=null?i.paid:""; $("iNote").value=i?i.note||"":"";
+  let editingIncId=null, incAtts=[], incAttNew=[], incAttBusy=0;
+  function syncInc(){ const st=$("iStatus").value, cur=$("iCur").value; $("iFxWrap").classList.toggle("hidden",cur==="JPY");
+    $("iPaidDateWrap").classList.toggle("hidden",st!=="入金済"); $("iPaidWrap").classList.toggle("hidden",st!=="入金済");
+    document.querySelector('label[for="iDate"]').textContent=st==="未請求"?"請求予定日":"計上日（請求日）";
+    $("iJpyLabel").textContent=cur==="JPY"?(st==="未請求"?"金額の見込み（円）":"計上額（円）"):"計上額（円に換算した額）";
+    $("btnIncPaid").classList.toggle("hidden",!(editingIncId&&st==="請求済"));
+    $("incTitle").textContent=editingIncId?"収入を直す":(st==="未請求"?"これから請求する分を追加":"請求・収入を追加");
+    let w=""; const j=$("iJpy").value, p=$("iPaid").value; if(st==="入金済"&&j!==""&&p!==""&&Number(j)!==Number(p)) w=`計上額と入金額が${yen.format(Number(p)-Number(j))}違います。振込手数料や為替の差なら、メモに理由を書いてください。`;
+    if(st!=="未請求"&&cur!=="JPY"&&j==="") w=(w?w+" ":"")+"外貨の請求は、円に換算した計上額がわかったら入れてください。"; $("incWarn").textContent=w; }
+  ["iCur","iStatus","iJpy","iPaid"].forEach(id=>$(id).addEventListener("input",syncInc));
+  $("iStatus").addEventListener("input",()=>{ if($("iStatus").value==="入金済"){ if(!$("iPaidDate").value) $("iPaidDate").value=today(); if($("iPaid").value===""&&$("iJpy").value!=="") $("iPaid").value=$("iJpy").value; syncInc(); } });
+  function renderIncAtts(){ $("iAttList").innerHTML=incAtts.map((a,i)=>`<li><a href="#" data-open="${i}">${esc(a.name||"書類")}</a><button type="button" data-rm="${i}">外す</button></li>`).join(""); }
+  $("iAttList").addEventListener("click",async ev=>{ const o=ev.target.closest("[data-open]"); if(o){ ev.preventDefault(); const a=incAtts[+o.dataset.open]; const u=a.url||await photoUrl(a.id); if(u) window.open(u,"_blank","noopener"); else toast("この端末にはこの書類がありません"); return; }
+    const r=ev.target.closest("[data-rm]"); if(!r) return; incAtts.splice(+r.dataset.rm,1); renderIncAtts(); $("iAttStatus").textContent="保存すると、この書類の添付が外れます。"; });
+  $("btnIncAttach").addEventListener("click",()=>$("iAttInput").click());
+  $("iAttInput").addEventListener("change",async ev=>{ const fs=[...(ev.target.files||[])]; ev.target.value=""; if(!fs.length) return; const st=$("iAttStatus"); st.classList.remove("err"); incAttBusy++; let n=0;
+    for(const f of fs){ if(f.size>20*1024*1024){ st.classList.add("err"); st.textContent=`「${f.name}」は大きすぎます（20MBまで）。`; continue; }
+      const blob=isPdfFile(f)?f:await shrink(f); const id=uid(); incAtts.push({id,name:f.name,url:URL.createObjectURL(blob)}); incAttNew.push({id,blob}); n++; renderIncAtts(); }
+    incAttBusy--; if(!st.classList.contains("err")) st.textContent=`${n}件を添付しました。保存すると記録されます。`; });
+  function openIncome(id,status){ editingIncId=id||null; fillLists(); $("incDelConfirm").classList.remove("on"); const i=id?live(incomes).find(x=>x.id===id):null;
+    $("iStatus").value=i?i.status||"請求済":(status||"請求済"); $("iDate").value=i?i.date||"":today(); $("iNo").value=i?i.no||"":""; $("iClient").value=i?i.client||"":""; $("iProject").value=i?i.project||"":"";
+    $("iCur").value=i?i.currency:"JPY"; $("iFx").value=i&&i.fx!=null?i.fx:""; $("iJpy").value=i&&i.jpy!=null?i.jpy:""; $("iDue").value=i?i.dueDate||"":""; $("iPaidDate").value=i?i.paidDate||"":""; $("iPaid").value=i&&i.paid!=null?i.paid:""; $("iNote").value=i?i.note||"":"";
+    incAtts=i&&Array.isArray(i.attachments)?i.attachments.map(a=>({id:a.id,name:a.name})):[]; incAttNew=[]; renderIncAtts(); $("iAttStatus").textContent=""; $("iAttStatus").classList.remove("err");
     $("btnIncDelete").classList.toggle("hidden",!i); syncInc(); $("ovInc").classList.add("on"); }
-  $("btnNewIncome").addEventListener("click",()=>openIncome(null));
+  $("btnNewIncome").addEventListener("click",()=>openIncome(null,"請求済"));
+  $("btnNewIncomePlan").addEventListener("click",()=>openIncome(null,"未請求"));
   $("btnCancelInc").addEventListener("click",()=>$("ovInc").classList.remove("on"));
-  $("incForm").addEventListener("submit",async ev=>{ ev.preventDefault(); if(!$("iDate").value){ toast("計上日を入れてください"); return; } if(!$("iClient").value.trim()){ toast("取引先を入れてください"); $("iClient").focus(); return; }
+  $("btnIncPaid").addEventListener("click",()=>{ $("iStatus").value="入金済"; if(!$("iPaidDate").value) $("iPaidDate").value=today(); if($("iPaid").value===""&&$("iJpy").value!=="") $("iPaid").value=$("iJpy").value; syncInc(); $("iPaidDate").focus(); });
+  $("incForm").addEventListener("submit",async ev=>{ ev.preventDefault(); const st=$("iStatus").value;
+    if(st!=="未請求"&&!$("iDate").value){ toast("計上日を入れてください"); $("iDate").focus(); return; } if(!$("iClient").value.trim()){ toast("取引先を入れてください"); $("iClient").focus(); return; }
+    if(st==="入金済"&&(!$("iPaidDate").value||$("iPaid").value==="")){ toast("入金日と入金額を入れてください"); $("iPaidDate").focus(); return; }
+    if(incAttBusy){ toast("書類の添付が終わるまでお待ちください"); return; }
     const cur=$("iCur").value; let jpy=$("iJpy").value===""?null:Number($("iJpy").value); if(cur==="JPY"&&jpy===null&&$("iFx").value!=="") jpy=Number($("iFx").value);
     const prev=editingIncId?live(incomes).find(x=>x.id===editingIncId):null;
-    await saveRec("incomes",incomes,{id:prev?prev.id:uid(),date:$("iDate").value,no:$("iNo").value.trim(),client:$("iClient").value.trim(),project:$("iProject").value.trim(),currency:cur,fx:cur==="JPY"?null:($("iFx").value===""?null:Number($("iFx").value)),jpy,status:$("iStatus").value,
-      paidDate:$("iPaidDate").value,paid:$("iPaid").value===""?null:Number($("iPaid").value),note:$("iNote").value.trim(),createdAt:prev?prev.createdAt:nowIso()});
-    $("ovInc").classList.remove("on"); toast("保存しました"); renderAll(); });
+    try{ const keep=new Set(incAtts.map(a=>a.id));
+      for(const a of incAttNew){ if(keep.has(a.id)&&!memOnly) await put("photos",{id:a.id,blob:a.blob,type:a.blob.type||""}); if(keep.has(a.id)) photoCache.set(a.id,URL.createObjectURL(a.blob)); }
+      if(prev&&!memOnly) for(const a of (prev.attachments||[])) if(!keep.has(a.id)) await del("photos",a.id);
+      await saveRec("incomes",incomes,{id:prev?prev.id:uid(),date:$("iDate").value,no:$("iNo").value.trim(),client:$("iClient").value.trim(),project:$("iProject").value.trim(),currency:cur,fx:cur==="JPY"?null:($("iFx").value===""?null:Number($("iFx").value)),jpy,status:st,
+        dueDate:$("iDue").value,paidDate:st==="入金済"?$("iPaidDate").value:"",paid:st==="入金済"&&$("iPaid").value!==""?Number($("iPaid").value):null,attachments:incAtts.map(a=>({id:a.id,name:a.name})),note:$("iNote").value.trim(),createdAt:prev?prev.createdAt:nowIso()});
+      $("ovInc").classList.remove("on"); toast("保存しました"); renderAll();
+    }catch(err){ toast("保存できませんでした。端末の空き容量を確認してください"); } });
   $("btnIncDelete").addEventListener("click",()=>$("incDelConfirm").classList.add("on"));
   $("btnIncDelNo").addEventListener("click",()=>$("incDelConfirm").classList.remove("on"));
-  $("btnIncDelYes").addEventListener("click",async()=>{ await softDelete("incomes",incomes,editingIncId); $("ovInc").classList.remove("on"); toast("削除しました"); renderAll(); });
+  $("btnIncDelYes").addEventListener("click",async()=>{ const i=live(incomes).find(x=>x.id===editingIncId); if(i&&!memOnly) for(const a of (i.attachments||[])) await del("photos",a.id); await softDelete("incomes",incomes,editingIncId); $("ovInc").classList.remove("on"); toast("削除しました"); renderAll(); });
 
   // ---------- 設定・バックアップ ----------
-  const SET_FIELDS=[["sTrade","trade",false],["sName","name",false],["sCapDom","capDom",true],["sCapEu","capEu",true],["sCapOther","capOther",true],["sDayTrip","dayTrip",true],["sDayStay","dayStay",true],["sDayEu","dayEu",true],["sDayOther","dayOther",true]];
+  const SET_FIELDS=[["sTrade","trade",false],["sName","name",false],["sStart","startDate",false],["sCapDom","capDom",true],["sCapEu","capEu",true],["sCapOther","capOther",true],["sDayTrip","dayTrip",true],["sDayStay","dayStay",true],["sDayEu","dayEu",true],["sDayOther","dayOther",true]];
   function renderSettings(){ SET_FIELDS.forEach(([el,k])=>{ $(el).value=settings[k]??""; }); }
-  $("setForm").addEventListener("submit",async ev=>{ ev.preventDefault(); SET_FIELDS.forEach(([el,k,isNum])=>{ const v=$(el).value; settings[k]=isNum?(v===""?DEFAULT_SETTINGS[k]:Number(v)):v.trim(); }); await saveSettings(); renderHeader(); toast("設定を保存しました"); });
+  $("setForm").addEventListener("submit",async ev=>{ ev.preventDefault(); SET_FIELDS.forEach(([el,k,isNum])=>{ const v=$(el).value; settings[k]=isNum?(v===""?DEFAULT_SETTINGS[k]:Number(v)):v.trim(); }); await saveSettings(); renderAll(); toast("設定を保存しました"); });
   function blobToDataUrl(b){ return new Promise(r=>{ const fr=new FileReader(); fr.onload=()=>r(fr.result); fr.onerror=()=>r(null); fr.readAsDataURL(b); }); }
   async function dataUrlToBlob(u){ const r=await fetch(u); return await r.blob(); }
   $("btnBackup").addEventListener("click",async()=>{ const st=$("backupStatus"); st.textContent="書き出しています…";
     const data={app:"keihi-cho",version:APP_VERSION,exportedAt:nowIso(),settings:{...settings,lastBackup:undefined},entries,trips,incomes,photos:[]};
-    if($("withPhotos").checked){ const ids=new Set(live(entries).map(e=>e.photoId).filter(Boolean)); for(const id of ids){ const p=await getOne("photos",id); if(p&&p.blob){ const u=await blobToDataUrl(p.blob); if(u) data.photos.push({id,dataUrl:u}); } } }
+    if($("withPhotos").checked){ const ids=new Set([...live(entries).map(e=>e.photoId),...live(incomes).flatMap(i=>(i.attachments||[]).map(a=>a.id))].filter(Boolean)); for(const id of ids){ const p=await getOne("photos",id); if(p&&p.blob){ const u=await blobToDataUrl(p.blob); if(u) data.photos.push({id,dataUrl:u}); } } }
     const name=`経費収入帳_バックアップ_${today()}.json`; download(name,JSON.stringify(data),"application/json");
-    settings.lastBackup=nowIso(); await saveSettings(); renderHeader(); st.textContent=`「${name}」を書き出しました（写真${data.photos.length}枚）。iCloud DriveやGoogleドライブに保存してください。`; });
+    settings.lastBackup=nowIso(); await saveSettings(); renderHeader(); st.textContent=`「${name}」を書き出しました（領収書・書類${data.photos.length}件）。iCloud DriveやGoogleドライブに保存してください。`; });
   $("btnRestore").addEventListener("click",()=>$("restoreInput").click());
   function mergeArr(store,arr,incoming){ let n=0; const ops=[]; (incoming||[]).forEach(r=>{ if(!r||!r.id) return; const cur=arr.find(x=>x.id===r.id); if(!cur||(r.updatedAt||"")>(cur.updatedAt||"")){ if(cur) arr[arr.indexOf(cur)]=r; else arr.push(r); ops.push(r); n++; } }); return {n,ops}; }
   $("restoreInput").addEventListener("change",async ev=>{ const f=ev.target.files&&ev.target.files[0]; ev.target.value=""; if(!f) return; const st=$("backupStatus");
@@ -612,7 +933,7 @@ ol.steps li{margin:3px 0}
       if(!memOnly){ for(const r of a.ops) await put("entries",r); for(const r of b.ops) await put("trips",r); for(const r of c.ops) await put("incomes",r); }
       let ph=0; for(const p of (data.photos||[])){ if(!p.id||!p.dataUrl) continue; const exists=await getOne("photos",p.id); if(!exists){ const blob=await dataUrlToBlob(p.dataUrl); if(!memOnly) await put("photos",{id:p.id,blob,type:blob.type}); ph++; } }
       if(data.settings){ const keep=settings.lastBackup; const s={...data.settings}; delete s.lastBackup; if(!settings.trade&&!settings.name) settings={...settings,...s}; settings.lastBackup=keep; await saveSettings(); }
-      st.textContent=`読み込みました：経費${a.n}件・出張${b.n}件・収入${c.n}件・写真${ph}枚を更新しました。同じ記録は、新しく直した方を残しています。`; renderAll(); renderSettings();
+      st.textContent=`読み込みました：経費${a.n}件・出張${b.n}件・収入${c.n}件・領収書・書類${ph}件を更新しました。同じ記録は、新しく直した方を残しています。`; renderAll(); renderSettings();
     }catch(e){ st.textContent="このファイルは読み込めません。このアプリで書き出したバックアップ（.json）を選んでください。"; } });
 
   // ---------- 閉じる操作・起動 ----------
